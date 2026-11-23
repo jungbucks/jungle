@@ -23,7 +23,7 @@ function node() {
   return { innerHTML: '', textContent: '', disabled: false, style: {},
     classList: { add() {}, remove() {}, toggle() {} },
     querySelector() { return null; }, querySelectorAll() { return []; },
-    addEventListener() {}, removeEventListener() {}, focus() {}, setAttribute() {} };
+    addEventListener() {}, removeEventListener() {}, focus() {}, scrollIntoView() {}, setAttribute() {} };
 }
 const originalGet = document.getElementById;
 const nodes = new Map();
@@ -41,6 +41,18 @@ async function test(name, fn) {
   try { await fn(); pass++; } catch (e) { failures.push(`${name}: ${e.message}`); }
 }
 try {
+  await test('CSV와 복사 결과에서 번호의 수식/셀 경계가 실행 가능한 형태로 나가지 않음', async () => {
+    gc.state.students = [gc.newStudent('=1+1', '80', '80', '30')];
+    fire('click', 'gc:csvDown');
+    assert.ok((await blob.text()).includes("'=1+1"));
+    fire('click','gc:calc'); fire('click','gc:csvRes');
+    assert.ok((await blob.text()).includes("'=1+1"));
+    fire('click','gc:copyRes');
+    assert.equal(copied.split('\n')[1].split('\t')[1], "'=1+1");
+    gc.state.students = [gc.newStudent('x\t=1+1', '80', '80', '30')];
+    fire('click','gc:calc'); fire('click','gc:copyRes');
+    assert.equal(copied.split('\n')[1].split('\t').length, 5);
+  });
   await test('CSV 저장/재입력은 응시 상태와 총점을 보존', async () => {
     gc.state.ratios = { e1: 30, e2: 30, perf: 40 };
     gc.state.students = [gc.newStudent('1', '100', '100', '40')];

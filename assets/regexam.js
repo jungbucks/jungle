@@ -133,21 +133,21 @@ function renderRegExam() {
       `<span class="regexam-std-badge">${esc(s)}<button class="regexam-std-del" data-onclick="rx:rmStd" data-args="[${i},${si}]" aria-label="${esc(s)} 제거">×</button></span>`
     ).join('');
     return `<tr>
-      <td class="regexam-num">${r.num}</td>
+      <td class="regexam-num">${esc(r.num)}</td>
       <td><input class="regexam-topic-input" type="text" value="${esc(r.topic||'')}"
-          placeholder="출제 주제" aria-label="${r.num}번 문항 출제 주제"
+          placeholder="출제 주제" aria-label="${esc(r.num)}번 문항 출제 주제"
           data-onchange="rx:topic" data-args="[${i}]"></td>
       <td class="regexam-stds-cell">
         ${badgesHtml}
         <button class="regexam-std-add" data-onclick="rx:openModal" data-args="[${i}]">+ 성취기준 선택</button>
       </td>
       <td>
-        <select class="regexam-level-sel" aria-label="${r.num}번 문항 난이도" data-onchange="rx:level" data-args="[${i}]">
+        <select class="regexam-level-sel" aria-label="${esc(r.num)}번 문항 난이도" data-onchange="rx:level" data-args="[${i}]">
           ${['상','중','하'].map(lv=>`<option${r.level===lv?' selected':''}>${lv}</option>`).join('')}
         </select>
       </td>
-      <td><input class="regexam-score-input" type="number" min="0" max="100" step="0.5" value="${r.score||''}"
-          placeholder="0" aria-label="${r.num}번 문항 배점"
+      <td><input class="regexam-score-input" type="number" min="0" max="100" step="0.5" value="${esc(r.score||'')}"
+          placeholder="0" aria-label="${esc(r.num)}번 문항 배점"
           data-oninput="rx:score" data-args="[${i}]"></td>
     </tr>`;
   }).join('');
@@ -165,9 +165,9 @@ function renderRegExam() {
       </div>
       <div class="regexam-toolbar-right">
         <span class="regexam-score-preset-label">기준 배점</span>
-        <label class="regexam-preset-item">상<input class="regexam-preset-input" type="number" min="0" step="0.5" value="${regExamState.scoreH}" data-oninput="rx:presetH"></label>
-        <label class="regexam-preset-item">중<input class="regexam-preset-input" type="number" min="0" step="0.5" value="${regExamState.scoreM}" data-oninput="rx:presetM"></label>
-        <label class="regexam-preset-item">하<input class="regexam-preset-input" type="number" min="0" step="0.5" value="${regExamState.scoreL}" data-oninput="rx:presetL"></label>
+        <label class="regexam-preset-item">상<input class="regexam-preset-input" type="number" min="0" step="0.5" value="${esc(regExamState.scoreH)}" data-oninput="rx:presetH"></label>
+        <label class="regexam-preset-item">중<input class="regexam-preset-input" type="number" min="0" step="0.5" value="${esc(regExamState.scoreM)}" data-oninput="rx:presetM"></label>
+        <label class="regexam-preset-item">하<input class="regexam-preset-input" type="number" min="0" step="0.5" value="${esc(regExamState.scoreL)}" data-oninput="rx:presetL"></label>
         <span class="regexam-total-label">총점 (목표 ${target}점)</span>
         <span id="regExamTotal" class="${totalCls}">${total}점</span>
         <button class="pbtn pri" data-onclick="rx:auto">배점 자동계산</button>

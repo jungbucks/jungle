@@ -13,7 +13,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const assetsDir = join(root, 'assets');
 
 // kind별 최소 장수 — 렌더가 조용히 죽어 "위반 0건"으로 통과하는 것을 막는다
-export const EXPECTED_MIN = { achvModal: 27, evalPreview: 2, stdCard: 1, homeShell: 1, simulator: 2, domainSection: 20, stdPicker: 7 };
+export const EXPECTED_MIN = { achvModal: 27, evalPreview: 2, stdCard: 1, homeShell: 1, simulator: 2, domainSection: 20, stdPicker: 7, securityRender: 1 };
 
 export function checkCounts(screens) {
   const problems = [];
@@ -115,6 +115,14 @@ export async function renderAll() {
   }
   // ── 평가계획 미리보기 표 ── 상태 의존 화면이라 __evalTest로 상태를 주입해 렌더한다
   const ep = await import(pathToFileURL(join(assetsDir, 'evalplan.js')).href);
+  const priorEval = JSON.parse(JSON.stringify(ep.evalState));
+  try {
+    Object.assign(ep.evalState, { generated:true, items:[{type:'exam',name:'보안 확인',ratio:'0"><b data-audit-injection>test</b><input value="',scoreChoice:70,scoreEssay:30,linkedCodes:[],elements:'',period:''}] });
+    screens.push({id:'security/eval',kind:'securityRender',html:ep.renderEvalPlan(),meta:{}});
+  } finally {
+    Object.keys(ep.evalState).forEach(k => delete ep.evalState[k]);
+    Object.assign(ep.evalState, priorEval);
+  }
   const 항목 = (type, name, ratio, extra = {}) => ({
     type, name, ratio, scoreChoice: 0, scoreEssay: 0, isEssay: false,
     linkedCodes: [], elements: '', period: '', ...extra,

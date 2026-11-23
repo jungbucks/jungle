@@ -151,6 +151,11 @@ try {
 }
 
 // ── [6] 렌더 불변식 ─────────────────────────────────────────
+try {
+  const result = execFileSync(process.execPath, [join(root, 'tools', 'security-tests.mjs')],
+    { encoding: 'utf8', timeout: 30000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  ok(result.trim());
+} catch (e) { fail('보안 회귀 — ' + ((e.stderr || '').trim() || e.message)); }
 //  계산이 아니라 "화면에 무엇이 찍히는가"를 지킨다. 규칙은 tools/invariants.mjs.
 try {
   execFileSync(process.execPath, [join(root, 'tools', 'search-tests.mjs')], {timeout:30000, windowsHide:true});

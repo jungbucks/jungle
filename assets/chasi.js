@@ -280,11 +280,11 @@ function renderChasi() {
       <div class="chasi-row">        
         <div class="chasi-field">          
           <label class="chasi-label">시작일</label>          
-          <input class="chasi-input" type="date" value="${cs.startDate}" data-onchange="ch:start">        
+          <input class="chasi-input" type="date" value="${esc(cs.startDate)}" data-onchange="ch:start">
         </div>        
         <div class="chasi-field">          
           <label class="chasi-label">종료일</label>          
-          <input class="chasi-input" type="date" value="${cs.endDate}" data-onchange="ch:end">        
+          <input class="chasi-input" type="date" value="${esc(cs.endDate)}" data-onchange="ch:end">
         </div>      
       </div>      
       <div class="chasi-field">        
@@ -331,9 +331,9 @@ function renderChasi() {
             ${excSorted.map(e => `              
               <div class="chasi-exc-item">                
                 <span class="chasi-exc-dot" style="background:${accent}"></span>                
-                <span class="chasi-exc-label">${esc(e.label)}</span>                
-                <span class="chasi-exc-date">${e.start===e.end?e.start:`${e.start} ~ ${e.end}`}</span>                
-                <button class="chasi-exc-del" data-onclick="ch:rmExc" data-args="[${e.id}]" aria-label="삭제">✕</button>              
+                <span class="chasi-exc-label">${esc(e.label)}</span>
+                <span class="chasi-exc-date">${e.start===e.end?esc(e.start):`${esc(e.start)} ~ ${esc(e.end)}`}</span>
+                <button class="chasi-exc-del" data-onclick="ch:rmExc" data-args="[${esc(e.id)}]" aria-label="삭제">✕</button>
               </div>`).join('')}          
           </div>`}    
     </div>
@@ -389,7 +389,7 @@ function renderChasi() {
                 ? `수업 <strong>${a.expected}차시 전체</strong> 없음`                
                 : `수업이 <strong>${a.lost}차시</strong> 빠져요`}            
             </span>            
-            ${reasonTxt ? `<span class="chasi-alert-reason">${esc(reasonTxt)}</span>` : ''}          
+            ${reasonTxt ? `<span class="chasi-alert-reason">${esc(reasonTxt)}</span>` : ''}
           </div>`;        }).join('')}      
       </div>` : ''}
     </div>

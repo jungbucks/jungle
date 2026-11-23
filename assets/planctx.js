@@ -58,7 +58,9 @@ export function slotStore(storageKey, { legacyToSlot } = {}) {
       if (moved) slots[moved[0]] = moved[1];
     }
     doc = { v: 2, slots };
-    saveState(storageKey, doc);
+    // 손상된 저장소는 화면에서 기본값을 쓰되 원본을 자동으로 덮어쓰지 않는다.
+    // 유효한 구형 데이터의 마이그레이션과 첫 사용만 저장한다.
+    try { if (Object.keys(slots).length || localStorage.getItem(storageKey) === null) saveState(storageKey, doc); } catch {}
   }
   return {
     load(key = slotKey()) { const d = doc.slots[key]; return d ? JSON.parse(JSON.stringify(d)) : null; },

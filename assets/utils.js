@@ -1,7 +1,13 @@
 // --- Shared Utilities (ES Module) ---
 
 export function esc(s) {
-  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// CSV/TSV의 사용자 텍스트: 셀 경계를 제거하고 수식 시작 문자는 텍스트로 표시한다.
+export function spreadsheetText(value) {
+  const s = String(value ?? '').replace(/[\t\r\n]/g, ' ');
+  return /^[\s\uFEFF]*[=+\-@＝＋－＠]/u.test(s) ? "'" + s : s;
 }
 
 export function safeUrl(url) {
@@ -284,8 +290,50 @@ export function closeModal(id) {
 }
 
 export function loadState(key, def) {
-  try { const s = JSON.parse(localStorage.getItem(key)); if (s) return s; } catch(e) {}
+  try { const s = JSON.parse(localStorage.getItem(key)); if (s && validStoredState(key, s)) return s; } catch(e) {}
   return def;
+}
+
+// 백업과 기존 저장소가 같은 검증 경계를 쓴다. 손상된 원본은 자동 삭제하지 않는다.
+// 문자열은 HTML을 포함할 수 있다(수업 내용/코드). 출력 시 esc로 처리한다.
+export function validStoredState(key, value) {
+  const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  const str = v => typeof v === 'string' && v.length <= 100000;
+  const bool = v => typeof v === 'boolean';
+  const num = v => (typeof v === 'number' || (typeof v === 'string' && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(v))) && Number.isFinite(+v) && +v >= 0 && +v <= 1000000;
+  const optionalNum = v => v === '' || v === null || num(v);
+  const date = v => v === '' || (typeof v === 'string' && /^(19\d\d|20\d\d|21\d\d|2200)-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)));
+  const list = check => v => Array.isArray(v) && v.length <= 10000 && v.every(check);
+  const strings = list(str);
+  const shape = fields => v => obj(v) && Object.entries(fields).every(([k, check]) => !(k in v) || check(v[k]));
+  const required = (fields, names) => v => shape(fields)(v) && names.every(k => Object.hasOwn(v, k));
+  const safeTree = (v, depth = 0) => depth <= 12 && (v === null || typeof v !== 'object' ||
+    (Object.keys(v).length <= 10000 && Object.entries(v).every(([k, x]) => !['__proto__','constructor','prototype'].includes(k) && safeTree(x, depth + 1))));
+  if (!safeTree(value)) return false;
+  const row = required({num:num,topic:str,stds:strings,std:str,level:v=>['상','중','하'].includes(v),score:optionalNum}, []);
+  const evalItem = required({type:v=>['exam','perf'].includes(v),name:str,ratio:optionalNum,scoreChoice:optionalNum,scoreEssay:optionalNum,linkedCodes:strings,elements:str,period:str,isEssay:bool}, ['type','name']);
+  const lessonRow = shape({monthWeek:str,kind:v=>['lesson','exam','event','vacation'].includes(v),domain:str,linkedCodes:strings,content:str,methods:strings,evalMethods:strings,method:str,evalMethod:str,mixedDomains:strings,hours:optionalNum});
+  const rubricRow = required({code:str,baseText:str,rows:list(required({score:optionalNum,text:str},['score','text']))}, ['code','rows']);
+  const common = {subjectIdx:num,semester:v=>v===1||v===2,generated:bool};
+  const schemas = {
+    jungle_evalplan: shape({...common,examCount:num,perfCount:num,items:list(evalItem),examKind:str,sumOpen:bool}),
+    jungle_regexam: shape({...common,rows:list(row),scoreH:optionalNum,scoreM:optionalNum,scoreL:optionalNum,examIdx:num}),
+    jungle_lesson_plan: shape({...common,version:num,rows:list(lessonRow),startMW:str,endMW:str,chasiTotal:optionalNum}),
+    jungle_rubric: shape({...common,selectedCodes:strings,evalName:str,task:str,totalScore:optionalNum,baseScore:optionalNum,rubricRows:list(rubricRow)}),
+    jungle_chasi: shape({...common,year:v=>num(v)&&+v>=1900&&+v<=2200,startDate:date,endDate:date,days:v=>Array.isArray(v)&&v.length===5&&v.every(x=>bool(x)||(num(x)&&+x<=24)),dayHours:list(num),weeklyHours:num,blockTime:bool,exceptions:list(required({id:v=>Number.isSafeInteger(v)&&v>=0,label:str,start:date,end:date},['label','start','end']))}),
+  };
+  const schema = schemas[key === 'evalplan' ? 'jungle_evalplan' : key];
+  if (schema) {
+    if (!obj(value)) return false;
+    if (!Object.hasOwn(value, 'slots')) return schema(value);
+    return value.v === 2 && obj(value.slots) && Object.keys(value.slots).length <= 100 &&
+      Object.entries(value.slots).every(([k, v]) => /^[\w-]+:[12]$/.test(k) && schema(v));
+  }
+  if (key === 'jungle_collected' || key === 'collected') return list(required({code:str,text:str,sid:str},['code','text','sid']))(value);
+  if (key === 'jungle_gradecalc') return shape({ratios:required({e1:num,e2:num,perf:num},['e1','e2','perf']),tieMode:v=>['mid','eq'].includes(v),students:list(shape({}))})(value);
+  if (key === 'jungle_plan_ctx') return required({year:v=>num(v)&&+v>=1900&&+v<=2200,semester:v=>v===1||v===2,subjectId:str},['year','semester','subjectId'])(value);
+  if (key === 'jungle_backup_nag') return shape({since:str,dismissedAt:str})(value);
+  return true;
 }
 
 export function saveState(key, val) {

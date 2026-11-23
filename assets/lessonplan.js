@@ -417,7 +417,7 @@ function renderLessonTable(selSubj) {
       : `<span class="lp-na">${row.linkedCodes.length ? `성취기준 ${row.linkedCodes.length}개 보관 중 (수업으로 바꾸면 복원)` : '—'}</span>`;
     return `<tr data-row="${i}" class="${lpRowClass(row)}">
       <td><div class="lp-mw${mwBad ? ' bad' : ''}" contenteditable="true" role="textbox" aria-label="${i + 1}행 월/주 (예: 3/1)"${mwBad ? ' aria-invalid="true"' : ''} data-onblur="lp:mw" data-args="${ai}">${esc(lpFormatMW(row.monthWeek))}</div></td>
-      ${hasHours ? `<td class="lp-hours">${row.hours != null ? row.hours + '차시' : '—'}</td>` : ''}
+      ${hasHours ? `<td class="lp-hours">${row.hours != null ? esc(row.hours) + '차시' : '—'}</td>` : ''}
       <td><select class="lp-select lp-kind-select" data-onchange="lp:kind" data-args="${ai}" aria-label="${i + 1}행 유형">${kindOpts}</select></td>
       <td>${domainCell}</td>
       <td class="lp-std-cell">${stdCell}</td>
@@ -458,7 +458,7 @@ function renderLessonPlan() {
     ? renderLessonTable(selSubj)
     : emptySteps(['주차 설정(또는 차시 계산기에서 반영)', '계획표 생성', '성취기준 배치 후 표 복사']);
   const chasiNote = lessonState.chasiTotal != null
-    ? `<p class="lp-chasi-total">총 <strong>${lessonState.chasiTotal}</strong>차시 <span>(차시 계산기 기준)</span></p>` : '';
+    ? `<p class="lp-chasi-total">총 <strong>${esc(lessonState.chasiTotal)}</strong>차시 <span>(차시 계산기 기준)</span></p>` : '';
   const weekField = (which, label, val) => {
     const err = lpWeekError(val);
     return `<div class="eval-field">

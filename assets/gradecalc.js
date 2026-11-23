@@ -1,4 +1,4 @@
-import { esc, loadState, saveState, registerActions, pageHead, clipboardWriteText, uiToast, uiConfirm } from './utils.js';
+import { esc, loadState, saveState, registerActions, pageHead, clipboardWriteText, uiToast, uiConfirm, spreadsheetText } from './utils.js';
 
 // --- 내신 5등급제 성적 산출기 (상대평가) ---
 // 개인정보 방침: 번호·점수(students)는 localStorage에 저장하지 않는다 — 메모리에만 존재, 탭 닫으면 소멸.
@@ -259,13 +259,13 @@ function gcResultCsvDownload() {
 function gcCopyResult() {
   if (!gcResults) return;
   // 탭 구분 → 엑셀/한글 표에 바로 붙여넣기
-  clipboardWriteText(gcResultLines().map(cells => cells.join('\t')).join('\n'));
+  clipboardWriteText(gcResultLines().map(cells => cells.map(spreadsheetText).join('\t')).join('\n'));
   const btn = document.getElementById('gcCopyResBtn');
   if (btn) { btn.textContent = '✓ 복사됨'; setTimeout(() => { btn.textContent = '클립보드 복사'; }, 1500); }
 }
 
 function gcCsvCell(v) {
-  const s = String(v == null ? '' : v);
+  const s = spreadsheetText(v);
   return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 

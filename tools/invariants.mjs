@@ -70,6 +70,13 @@ function nestedInteractive(screen) {
 
 export const RULES = [
   {
+    id: 'restored-data-is-text',
+    왜: '백업/저장소의 숫자 자리에도 HTML이 들어올 수 있다. 복원 검증과 별개로 렌더러가 태그를 만들지 않아야 한다.',
+    대상: 'securityRender',
+    검사: s => /<b\s+data-audit-injection\b/i.test(s.html) ? '복원 데이터가 HTML 요소로 출력됨' : null,
+    가짜: { html: '<b data-audit-injection>조작된 데이터</b>', meta: {} },
+  },
+  {
     id: 'static-shell-matches-render',
     왜: 'index.html 정적 셸(첫 페인트)의 상단 메뉴·홈 바로가기가 렌더러 출력과 다르면 화면이 뜨자마자 바뀐다(규칙 9). 메뉴 순서는 state.js NAV 한 곳이 원천 — 고치면 node tools/shell.mjs로 셸을 다시 만든다.',
     대상: 'homeShell',

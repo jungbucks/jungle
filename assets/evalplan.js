@@ -255,12 +255,12 @@ function evalCardHtml(item, i, weeks = []) {
     scoreHtml = `<div class="eval-score-row">
       <div class="eval-score-field">
         <span class="eval-score-label">선택형</span>
-        <input class="eval-score-input" type="number" min="0" value="${val(item.scoreChoice)}" placeholder="예) 70" aria-label="${esc(item.name)} 선택형 배점" data-oninput="ev:scoreChoice" data-args="${ai}">
+        <input class="eval-score-input" type="number" min="0" value="${esc(val(item.scoreChoice))}" placeholder="예) 70" aria-label="${esc(item.name)} 선택형 배점" data-oninput="ev:scoreChoice" data-args="${ai}">
         <span class="eval-score-unit">점</span>
       </div>
       <div class="eval-score-field">
         <span class="eval-score-label">논술형</span>
-        <input class="eval-score-input" type="number" min="0" value="${val(item.scoreEssay)}" placeholder="예) 30" aria-label="${esc(item.name)} 논술형 배점" data-oninput="ev:scoreEssay" data-args="${ai}">
+        <input class="eval-score-input" type="number" min="0" value="${esc(val(item.scoreEssay))}" placeholder="예) 30" aria-label="${esc(item.name)} 논술형 배점" data-oninput="ev:scoreEssay" data-args="${ai}">
         <span class="eval-score-unit">점</span>
       </div>
       <span class="eval-score-sum${warn?' warn':''}" id="evalScoreSum_${i}" role="status">${evalScoreSumText(tot)}</span>
@@ -284,7 +284,7 @@ function evalCardHtml(item, i, weeks = []) {
     <input class="eval-card-name" type="text" value="${esc(item.name)}"
       data-oninput="ev:name" data-args="${ai}" placeholder="평가명 입력">
     <div class="eval-ratio-row">
-      <input class="eval-ratio-input" type="number" min="0" max="100" value="${item.ratio}"
+      <input class="eval-ratio-input" type="number" min="0" max="100" value="${esc(item.ratio)}"
         data-oninput="ev:ratio" data-args="${ai}">
       <span class="eval-ratio-label">%</span>
       ${!isExam ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--g600);cursor:pointer;white-space:nowrap">
@@ -323,7 +323,7 @@ function renderEvalPlan() {
       <div class="eval-settings-row">
         <div class="eval-field">
           <span class="eval-label">정기시험 횟수 (0~2)</span>          
-          <input type="number" class="eval-number" min="0" max="2" value="${evalState.examCount}" data-oninput="ev:examCount">
+          <input type="number" class="eval-number" min="0" max="2" value="${esc(evalState.examCount)}" data-oninput="ev:examCount">
         </div>
         <div class="eval-field" id="evalExamKindField"${evalState.examCount === 1 ? '' : ' hidden'}>
           <span class="eval-label">어느 시험인가요?</span>
@@ -334,7 +334,7 @@ function renderEvalPlan() {
         </div>        
         <div class="eval-field">          
           <span class="eval-label">수행평가 개수 (1~5)</span>          
-          <input type="number" class="eval-number" min="1" max="5" value="${evalState.perfCount}" data-oninput="ev:perfCount">
+          <input type="number" class="eval-number" min="1" max="5" value="${esc(evalState.perfCount)}" data-oninput="ev:perfCount">
         </div>        
         <div class="eval-field" style="flex-direction:row;gap:8px;align-items:center">          
           <button class="eval-gen-btn" data-onclick="ev:generate">평가 항목 생성</button>
