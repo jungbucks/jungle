@@ -218,6 +218,7 @@ function tbkJump(id) {
   document.querySelectorAll('.tbk-section').forEach(el => { el.hidden = el.id !== id; });
   document.querySelectorAll('.tbk-chip').forEach(el => {
     el.setAttribute('aria-pressed', String(el.dataset.section === id));
+    el.classList.toggle('active', el.dataset.section === id);
   });
   textbookFilter(document.getElementById('tbkSearch').value);
 }
@@ -231,7 +232,7 @@ function textbookFilter(query) {
       row.hidden = !match;
       if (match) count++;
     });
-    section.querySelector('.tbk-count').textContent = count + '종';
+    section.querySelector('.tbk-count').textContent = count;
     section.querySelector('.tbk-empty').hidden = count !== 0;
   });
 }
@@ -268,20 +269,28 @@ function renderTextbook() {
   const sid = id => SUBJECTS.find(s => s.id === id);
   const mid = sid('middle'), high = sid('high'), ai = sid('ai'), ds = sid('ds'), sw = sid('sw');
 
+  // 수업 사이트 카드와 같은 틀: 머리글자 타일 + 출판사 + 새 탭 화살표 / 저자·발행연도
+  const ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>';
   function bookCards(s, list) {
     if (!list || !list.length) return '<div class="msub-empty">목록 준비 중입니다.</div>';
     return `
-      <ul class="tbk-list">${list.map(b => `
+      <ul class="fav-grid tbk-list">${list.map(b => {
+        const initial = [...b.publisher.replace(/^\(주\)\s*/, '').trim()][0];
+        const meta = [b.author, b.language, b.year ? b.year + '년 발행' : ''].filter(Boolean).join(' · ');
+        const body = `<span class="fav-card-body">
+            <span class="fav-card-top">
+              <span class="site-card-heading"><span class="rs-tile" aria-hidden="true">${esc(initial)}</span><span class="fav-card-name">${esc(b.publisher)}</span></span>
+              ${b.ebook ? `<span class="fav-visit">${ARROW}<span class="sr-only">새 탭에서 열기</span></span>` : '<span class="tbk-nolink">링크 준비 중</span>'}
+            </span>
+            <span class="fav-card-desc">${esc(meta)}</span>
+          </span>`;
+        return `
       <li class="tbk-row" data-search="${esc((b.publisher + ' ' + b.author + ' ' + (b.language || '')).toLowerCase())}">
-        <span class="tbk-pub">${esc(b.publisher)}${b.language ? `<span class="tbk-language">${esc(b.language)}</span>` : ''}</span>
-        <span class="tbk-author">${esc(b.author || '')}</span>
-        <span class="tbk-year">${b.year ? `${b.year}<span class="tbk-mobile-year">년 발행</span>` : '<span aria-label="발행연도 미등록">—</span>'}</span>
         ${b.ebook
-          ? `<a class="tbk-open" href="${safeUrl(b.ebook)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(b.publisher)} 교과서 열기 (새 탭)">열기 <span aria-hidden="true">↗</span></a>`
-          : '<span class="tbk-unavailable">링크 준비 중</span>'}
-      </li>`).join('')}</ul>
+          ? `<a class="fav-card site-card" href="${safeUrl(b.ebook)}" target="_blank" rel="noopener noreferrer">${body}</a>`
+          : `<div class="fav-card site-card">${body}</div>`}
+      </li>`; }).join('')}</ul>
       <p class="tbk-empty" hidden>검색 결과가 없습니다. 출판사 또는 저자 이름을 바꿔 검색해 보세요.</p>`;
-
   }
 
   const SECTIONS = [
@@ -295,12 +304,12 @@ function renderTextbook() {
   ];
 
   const chips = SECTIONS.map(sec =>
-    `<button class="tbk-chip" style="--tbk:${sec.s.accent};--tbk-soft:${sec.s.aLight}" aria-pressed="${sec.id === 'tbk-mid'}" data-section="${sec.id}" data-onclick="tb:jump" data-args="${esc(JSON.stringify([sec.id]))}">${esc(sec.label)} <b>${sec.list.length}</b></button>`
+    `<button type="button" class="rs-chip tbk-chip${sec.id === 'tbk-mid' ? ' active' : ''}" aria-pressed="${sec.id === 'tbk-mid'}" data-section="${sec.id}" data-onclick="tb:jump" data-args="${esc(JSON.stringify([sec.id]))}"><span class="rs-chip-dot" style="background:${sec.s.accent}"></span>${esc(sec.label)} <b>${sec.list.length}</b></button>`
   ).join('');
 
   const sections = SECTIONS.map(sec => `
-    <section class="tbk-section" id="${sec.id}" aria-label="${esc(sec.label)}"${sec.id !== 'tbk-mid' ? ' hidden' : ''}>
-      <div class="tbk-section-heading"><div><h3>${esc(sec.label)}</h3><p>${esc(sec.note)}${sec.pending ? '' : ' · 출판사 가나다순'}</p></div><span class="tbk-count" role="status">${sec.list.length}종</span></div>
+    <section class="tbk-section fav-category" id="${sec.id}" aria-label="${esc(sec.label)}" style="--rs-base:${sec.s.accent};--rs-soft:${sec.s.aLight};--rs-dark:${sec.s.aDark}"${sec.id !== 'tbk-mid' ? ' hidden' : ''}>
+      <div class="rs-sec-hd"><h3 class="rs-sec-title">${esc(sec.label)}</h3><span class="rs-sec-cnt tbk-count" role="status">${sec.list.length}</span><span class="tbk-sec-note">${esc(sec.note)}${sec.pending ? '' : ' · 출판사 가나다순'}</span></div>
       ${bookCards(sec.s, sec.list)}
     </section>`).join('');
 
@@ -335,12 +344,13 @@ function renderTextbook() {
     <button class="msub-tab" data-onclick="tb:switch" data-args="[2]">고시외 과목</button>
   </div>
   <div id="tbPanel1">
-    <div class="tbk-chips" role="group" aria-label="교과서 과목 선택">${chips}</div>
-    <div class="tbk-searchbar"><label for="tbkSearch">출판사·저자 검색</label><input id="tbkSearch" type="search" placeholder="출판사 또는 저자 이름" data-oninput="tb:search"><span>교과서는 새 탭에서 열립니다.</span></div>
+    <div class="rs-search"><label for="tbkSearch">교과서 검색</label><div class="rs-search-row"><input id="tbkSearch" type="search" placeholder="출판사·저자 이름 (예: 길벗, 김현철)" data-oninput="tb:search"></div></div>
+    <div class="rs-chips tbk-chips" role="group" aria-label="교과서 과목 선택">${chips}</div>
+    <p class="rs-result-count">교과서는 새 탭에서 열립니다.</p>
     ${sections}
   </div>
   <div id="tbPanel2" style="display:none">
-    <input class="gsw-filter" type="search" placeholder="과목명·교육청·관련교과 검색" aria-label="고시외 과목 검색" data-oninput="tb:filter">
+    <div class="rs-search"><label for="gswSearch">고시외 과목 검색</label><div class="rs-search-row"><input id="gswSearch" class="gsw-filter" type="search" placeholder="과목명·교육청·관련교과 검색" data-oninput="tb:filter"></div></div>
     <div class="msub-desc">2022 개정 교육과정 기준, 지역 교육청별 승인 완료 과목입니다. 교과서 개발·채택 시 참고하세요.</div>
     ${gosiwaSection('중학교 고시외 과목', 'var(--warn)', 'var(--warn-soft)', GOSIWA_BOOKS.mid, false)}
     <hr class="msub-sep">
