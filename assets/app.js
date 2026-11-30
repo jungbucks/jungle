@@ -687,6 +687,7 @@ function renderWithFade() {
   window.scrollTo({ top: !homeMode && S().type === 'textbook' ? textbookScroll() : 0, behavior: 'instant' });
 }
 
+const SITE_TITLE = '정글 · JunGLE | 정보교사 매니저';
 function render() {
   saveTextbookView();
   evalHideSummary();
@@ -696,6 +697,8 @@ function render() {
   // 성취기준 화면(과목·검색 결과)에서만 0개짜리 '담은 항목' 버튼을 보인다 — 다른 화면에선 담은 게 있을 때만
   document.body.classList.toggle('std-view', !homeMode && !NON_SUBJECT_TYPES.includes(S().type));
   syncSubtabScope();
+  // 브라우저 탭·방문 기록·즐겨찾기에서 화면을 구분할 수 있게 지금 화면 이름을 제목 앞에 붙인다
+  document.title = (homeMode ? '' : S().name + ' | ') + SITE_TITLE;
   const recent = document.getElementById('homeRecent');
   if (recent) { const h = homeMode ? renderRecent() : ''; recent.innerHTML = h; recent.hidden = !h; }
   if (homeMode) { document.getElementById('main').innerHTML = renderHome(); return; }

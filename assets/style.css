@@ -151,14 +151,14 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .domain-section{margin-bottom:12px;background:#fff;border-radius:14px;border:1px solid var(--g150);overflow:hidden;box-shadow:0 1px 2px rgba(17,24,39,.04),0 8px 20px -6px rgba(17,24,39,.08)}
 .domain-header{display:flex;align-items:center;justify-content:space-between;padding:13px 18px;cursor:pointer;user-select:none;transition:background .1s;width:100%;background:none;border:none;font-family:inherit;text-align:left}
 .domain-header:hover{background:var(--g50)}
-.domain-left{display:flex;align-items:center;gap:10px}
+.domain-left{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px}
 /* 접기/펼치기는 영역명 버튼 하나가 맡고, 해설·성취수준·복사는 형제 버튼(버튼 안 버튼 금지). 헤더 빈칸 클릭도 접기(마우스 편의) */
 .domain-toggle{display:flex;align-items:center;gap:10px;padding:0;margin:0;background:none;border:none;font:inherit;color:inherit;text-align:left;cursor:pointer;min-width:0}
 .domain-toggle:focus-visible,.domain-expl-btn:focus-visible,.achv-btn:focus-visible,.domain-copy-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .domain-expl-btn,.domain-copy-btn{font-family:inherit}
 .domain-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
 .domain-name{font-size:16px;font-weight:600;color:var(--g800)}
-.domain-cnt{font-size:13px;font-weight:500;color:var(--g500);background:var(--g100);padding:2px 8px;border-radius:10px}
+.domain-cnt{font-size:13px;font-weight:500;color:var(--g500);background:var(--g100);padding:2px 8px;border-radius:10px;white-space:nowrap;flex-shrink:0}
 .toggle-icon{font-size:15px;color:var(--g500);transition:transform .2s}
 .domain-section.collapsed .toggle-icon{transform:rotate(-90deg)}
 .domain-body{border-top:1px solid var(--g100)}
@@ -182,7 +182,14 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 }
 .card-btns{display:flex;flex-direction:row;gap:5px;flex-shrink:0;align-items:flex-start}
 /* 단원 해설 — 헤더의 개수 옆 토글 칩 + 인라인 아코디언 (해설 있는 단원에만) */
-.domain-expl-btn{font-size:12px;font-weight:600;color:var(--g500);background:var(--g100);border:1px solid transparent;border-radius:10px;padding:2px 9px;cursor:pointer;transition:all .12s;white-space:nowrap}
+/* 펼침 버튼: 옆의 개수 배지와 구분되도록 테두리+꺾쇠를 달고, 누르기 쉽게 32px 높이를 지킨다 */
+.domain-expl-btn{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:13px;font-weight:600;color:var(--g700);background:var(--surface);border:1px solid var(--g300);border-radius:8px;padding:4px 10px;cursor:pointer;transition:all .12s;white-space:nowrap}
+.domain-expl-btn::after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .12s}
+.domain-expl-btn.on::after{transform:translateY(1px) rotate(-135deg)}
+/* 영역을 접으면 그 영역의 내용 체계·해설 상자도 함께 접힌다 */
+.domain-section.collapsed .domain-cs,.domain-section.collapsed .domain-expl{display:none}
+/* 좁은 화면: 영역 이름 줄 / 펼침 버튼 줄을 나눠 버튼 하나만 덩그러니 내려가지 않게 한다 */
+@media(max-width:480px){.domain-left>.domain-toggle{flex:1 1 100%}}
 .domain-expl-btn:hover{border-color:var(--accent);color:var(--accent)}
 .domain-expl-btn.on{background:var(--accent);color:#fff}
 .domain-expl{border-top:1px solid var(--g100);padding:14px 18px;display:flex;flex-direction:column;gap:14px;background:var(--g50)}
@@ -1600,7 +1607,7 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
 [data-theme="dark"] .achv-modal { background: #1E293B; }
 [data-theme="dark"] .achv-copy-all.sec { background: #253347; color: #CBD5E1; border-color: #334155; }
 [data-theme="dark"] .achv-copy-std { border-color: #334155; color: #94A3B8; }
-[data-theme="dark"] .domain-expl-btn { background: #253347; color: #94A3B8; }
+[data-theme="dark"] .domain-expl-btn { background: #253347; color: #CBD5E1; border-color: #334155; }
 [data-theme="dark"] .domain-expl { background: #1b2636; border-top-color: #1f2b3d; }
 [data-theme="dark"] .domain-cs { background: #1b2636; border-top-color: #1f2b3d; }
 [data-theme="dark"] .domain-cs-row { border-top-color: #253347; }
