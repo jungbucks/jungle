@@ -195,18 +195,18 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .domain-expl{border-top:1px solid var(--g100);padding:14px 18px;display:flex;flex-direction:column;gap:14px;background:var(--g50)}
 .domain-expl[hidden]{display:none}
 /* 내용 체계 — 교육과정 문서의 표(범주 | 내용 요소)를 그대로 옮긴 2열 */
-.domain-cs{border-top:1px solid var(--g100);padding:14px 18px;background:var(--g50)}
+.domain-cs{border-top:1px solid var(--g100);padding:16px 18px;background:var(--g50)}
 .domain-cs[hidden]{display:none}
-.domain-cs-table{margin:0;display:flex;flex-direction:column}
-.domain-cs-row{display:grid;grid-template-columns:104px 1fr;gap:4px 16px;padding:10px 0;border-top:1px solid var(--g200)}
-.domain-cs-row:first-child{border-top:0;padding-top:0}
-.domain-cs-row:last-child{padding-bottom:0}
-.domain-cs-row dt{font-size:13px;font-weight:700;color:var(--g600);line-height:1.7;padding-top:1px}
-.domain-cs-row dd{margin:0}
-.domain-cs-row ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:2px}
-.domain-cs-row li{font-size:15px;line-height:1.7;color:var(--g700);word-break:keep-all}
-.domain-cs-row.idea li{color:var(--g600)}
-@media(max-width:560px){.domain-cs-row{grid-template-columns:1fr}}
+/* 교육과정 문서의 표처럼: 왼쪽 범주 칸은 음영+가운데 정렬, 오른쪽 내용 칸은 흰 바탕 */
+.domain-cs-table{margin:0;display:flex;flex-direction:column;border:1px solid var(--g300);border-radius:10px;overflow:hidden;background:var(--surface)}
+.domain-cs-row{display:grid;grid-template-columns:128px 1fr;border-top:1px solid var(--g200)}
+.domain-cs-row:first-child{border-top:0}
+.domain-cs-row dt{display:flex;align-items:center;justify-content:center;text-align:center;padding:12px 8px;font-size:15px;font-weight:700;color:var(--g800);background:var(--g100);border-right:1px solid var(--g200);word-break:keep-all}
+.domain-cs-row dd{margin:0;padding:12px 18px}
+.domain-cs-row ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.domain-cs-row li{font-size:15px;line-height:1.7;color:var(--g800);word-break:keep-all}
+.domain-cs-row li::marker{color:var(--g400)}
+@media(max-width:560px){.domain-cs{padding:12px}.domain-cs-row{grid-template-columns:1fr}.domain-cs-row dt{padding:8px;border-right:0;border-bottom:1px solid var(--g200)}.domain-cs-row dd{padding:10px 14px}}
 .domain-expl-item{display:flex;flex-direction:column;gap:4px}
 .domain-expl-code{font-size:12px;font-weight:700;letter-spacing:.03em}
 .domain-expl-tx{font-size:15px;line-height:1.7;color:var(--g600);word-break:keep-all}
@@ -1608,10 +1608,12 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
 [data-theme="dark"] .achv-copy-all.sec { background: #253347; color: #CBD5E1; border-color: #334155; }
 [data-theme="dark"] .achv-copy-std { border-color: #334155; color: #94A3B8; }
 [data-theme="dark"] .domain-expl-btn { background: #253347; color: #CBD5E1; border-color: #334155; }
+[data-theme="dark"] .domain-expl-btn.on { background: var(--accent); color: #fff; border-color: var(--accent); }
 [data-theme="dark"] .domain-expl { background: #1b2636; border-top-color: #1f2b3d; }
 [data-theme="dark"] .domain-cs { background: #1b2636; border-top-color: #1f2b3d; }
-[data-theme="dark"] .domain-cs-row { border-top-color: #253347; }
-[data-theme="dark"] .domain-cs-row dt { color: #94A3B8; }
+[data-theme="dark"] .domain-cs-table { background: #1E293B; border-color: #334155; }
+[data-theme="dark"] .domain-cs-row { border-top-color: #334155; }
+[data-theme="dark"] .domain-cs-row dt { color: #E2E8F0; background: #253347; border-color: #334155; }
 [data-theme="dark"] .domain-cs-row li { color: #CBD5E1; }
 [data-theme="dark"] .domain-expl-tx { color: #CBD5E1; }
 
