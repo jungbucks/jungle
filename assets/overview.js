@@ -19,7 +19,7 @@ function renderDsAiCompare() {
   <header>
     <span class="dac-eyebrow">선택과목 비교</span>
     <h2 class="dac-h2">데이터 과학 vs 인공지능 기초</h2>
-    <p class="dac-sub">두 과목은 닮았지만 향하는 곳이 다릅니다. 무엇이 같고 무엇이 다른지 한눈에 비교했습니다.</p>
+    <p class="dac-sub">두 과목은 비슷해 보이지만 목표가 다릅니다. 무엇이 같고 무엇이 다른지 나란히 놓고 비교했습니다.</p>
   </header>
 
   <section class="dac-block" style="margin-top:24px;">
@@ -51,8 +51,8 @@ function renderDsAiCompare() {
         <div class="dac-tc ai" data-label="인공지능 기초">데이터로 모델을 학습시킨다</div>
       </div>
       <div class="dac-trow">
-        <div class="dac-tc metric">수학 비중</div>
-        <div class="dac-tc ds" data-label="데이터 과학">통계·회귀 중심</div>
+        <div class="dac-tc metric">다루는 모델</div>
+        <div class="dac-tc ds" data-label="데이터 과학">통계·회귀 모델 중심</div>
         <div class="dac-tc ai" data-label="인공지능 기초">기계학습·신경망 중심</div>
       </div>
       <div class="dac-trow">
@@ -71,23 +71,23 @@ function renderDsAiCompare() {
   <section class="dac-block">
     <span class="dac-eyebrow">성취기준 비교</span>
     <h3 class="dac-h2">교육과정 기준으로 본 차이</h3>
-    <p class="dac-sub">항목을 눌러 각 과목의 성취기준과 목적 차이를 확인하세요.</p>
+    <p class="dac-sub">항목을 눌러 두 과목의 성취기준과 목적이 어떻게 다른지 확인하세요.</p>
     <div class="dac-acc">
       <div class="dac-item">
         <button class="dac-head" type="button" aria-expanded="false">
           <span class="dac-num">①</span>
-          <span class="dac-heading-text"><span class="dac-title">데이터 처리</span><span class="dac-preview">같은 전처리 개념, 데이터 품질과 학습 준비라는 목적 차이</span></span>
+          <span class="dac-heading-text"><span class="dac-title">데이터 처리</span><span class="dac-preview">품질을 위한 전처리와 학습 준비를 위한 데이터 가공</span></span>
           <svg class="dac-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
         <div class="dac-panel"><div class="dac-panel-inner"><div class="dac-body">
           <div class="dac-pair">
             <div class="dac-card is-ds">
               <div class="who"><span class="dot dot-ds"></span>데이터 과학</div>
-              <div class="desc"><span class="dac-code">12데과02-02</span>이상치·결측치·정규화 → 데이터 품질 확보 목적</div>
+              <div class="desc"><span class="dac-code">12데과02-02</span>이상치·결측치·정규화 → 데이터 품질 확보</div>
             </div>
             <div class="dac-card is-ai">
               <div class="who"><span class="dot dot-ai"></span>인공지능 기초</div>
-              <div class="desc"><span class="dac-code">12인기02-02</span>동일 개념 → 기계학습 투입 준비 목적</div>
+              <div class="desc"><span class="dac-code">12인기02-02</span>데이터 가공·핵심 속성 추출 → 기계학습에 쓸 데이터 준비</div>
             </div>
           </div>
         </div></div></div>
@@ -106,7 +106,7 @@ function renderDsAiCompare() {
             </div>
             <div class="dac-card is-ai">
               <div class="who"><span class="dot dot-ai"></span>인공지능 기초</div>
-              <div class="desc"><span class="dac-code">12인기02-01</span>기계학습에 적합한 데이터 선정에 집중</div>
+              <div class="desc"><span class="dac-code">12인기02-01</span>기계학습에 맞는 데이터 선정</div>
             </div>
           </div>
         </div></div></div>
@@ -133,18 +133,18 @@ function renderDsAiCompare() {
       <div class="dac-item">
         <button class="dac-head" type="button" aria-expanded="false">
           <span class="dac-num">④</span>
-          <span class="dac-heading-text"><span class="dac-title">AI 심화 <span style="font-weight:600;color:var(--g500);font-size:13px;">· 인공지능 기초 고유 영역</span></span><span class="dac-preview">탐색·추론부터 딥러닝까지, AI 세부 내용 살펴보기</span></span>
+          <span class="dac-heading-text"><span class="dac-title">AI 심화 <span style="font-weight:600;color:var(--g500);font-size:13px;">· 인공지능 기초 고유 영역</span></span><span class="dac-preview">탐색부터 딥러닝까지, AI 세부 내용 살펴보기</span></span>
           <svg class="dac-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
         <div class="dac-panel"><div class="dac-panel-inner"><div class="dac-body">
           <div class="dac-pair">
             <div class="dac-card is-ds">
               <div class="who"><span class="dot dot-ds"></span>데이터 과학</div>
-              <div class="desc">분석·모델링 관점은 위 항목에서 비교합니다. 이 항목은 오른쪽의 AI 세부 내용을 살펴봅니다.</div>
+              <div class="desc">분석·모델링 관점은 위 항목에서 비교합니다. 이 항목에서는 인공지능 기초의 AI 세부 내용을 살펴봅니다.</div>
             </div>
             <div class="dac-card is-ai">
               <div class="who"><span class="dot dot-ai"></span>인공지능 기초</div>
-              <div class="desc"><span class="dac-code">12인기01</span>탐색·지식표현·추론 (전통적 AI)<br><br><span class="dac-code">12인기02-05~06</span>딥러닝·컴퓨터비전·음성인식·자연어처리</div>
+              <div class="desc"><span class="dac-code">12인기01</span>지능적 판단·탐색 (전통적 AI)<br><br><span class="dac-code">12인기02-05~06</span>딥러닝·컴퓨터비전·음성인식·자연어처리</div>
             </div>
           </div>
         </div></div></div>
@@ -163,7 +163,7 @@ function renderDsAiCompare() {
             </div>
             <div class="dac-card is-ai">
               <div class="who"><span class="dot dot-ai"></span>인공지능 기초</div>
-              <div class="desc"><span class="dac-code">12인기03-04</span>AI 존재 자체의 윤리적 딜레마</div>
+              <div class="desc"><span class="dac-code">12인기03-04</span>AI 활용 사례와 윤리적 딜레마 분석</div>
             </div>
           </div>
         </div></div></div>
@@ -174,7 +174,7 @@ function renderDsAiCompare() {
   <section class="dac-block">
     <span class="dac-eyebrow">수강 권장 흐름</span>
     <h3 class="dac-h2">이 순서를 추천합니다</h3>
-    <p class="dac-sub">기초 → 분석 → 구현으로 이어지는 자연스러운 흐름입니다.</p>
+    <p class="dac-sub">기초 → 분석 → 구현 순으로 단계를 밟습니다.</p>
     <div class="dac-flow">
       <div class="dac-step">
         <div class="order">STEP 1</div>
@@ -196,7 +196,7 @@ function renderDsAiCompare() {
       </div>
     </div>
     <div class="dac-flow-note">
-      <strong>데이터 과학이 선행인 이유 —</strong> 데이터 과학의 전처리·정규화 개념이 인공지능 기초의 학습 데이터 준비로 직결됩니다.
+      <strong>데이터 과학이 선행인 이유 —</strong> 데이터 과학의 전처리·정규화 개념을 인공지능 기초에서 학습 데이터를 준비할 때 그대로 씁니다.
     </div>
   </section>
 
