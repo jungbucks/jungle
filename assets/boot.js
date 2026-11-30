@@ -9,6 +9,7 @@ if ('serviceWorker' in navigator) {
 window.SUBJECTS = SUBJECTS;
 window.ACHIEVEMENTS = ACHIEVEMENTS;
 window.ACHV_EXPL = ACHV_EXPL;
+window.CONTENT_SYS = CONTENT_SYS;
 window.HS_SEMS = HS_SEMS;
 window.HS_SUBJECTS = HS_SUBJECTS;
 window.HS_TYPE_COLOR = HS_TYPE_COLOR;

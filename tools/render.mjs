@@ -69,7 +69,7 @@ export function ensureGlobals() {
   if (!globalThis.SUBJECTS) {
     const src = readFileSync(join(assetsDir, 'data.js'), 'utf8');
     const names = ['SUBJECTS', 'ACHIEVEMENTS', 'HS_SEMS', 'HS_SUBJECTS', 'HS_TYPE_COLOR', 'APPSTORE_APPS',
-      'RECOMMENDED_SITES', 'SW_DATA', 'LP_METHODS', 'LP_EVAL_METHODS', 'AFFECTIVE', 'AFFECTIVE_VERIFIED', 'ACHV_EXPL'];
+      'RECOMMENDED_SITES', 'SW_DATA', 'LP_METHODS', 'LP_EVAL_METHODS', 'AFFECTIVE', 'AFFECTIVE_VERIFIED', 'ACHV_EXPL', 'CONTENT_SYS'];
     (0, eval)(src + '\n' + names.map(n => `try{globalThis.${n}=${n};}catch(e){}`).join(''));
   }
 }

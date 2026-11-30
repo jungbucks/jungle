@@ -584,6 +584,21 @@ function domainSectionHtml(subj, d, collectedSet) {
   const explBox = explItems.length
     ? `<div class="domain-expl" id="${explId}" hidden>${explItems.map(it => `<div class="domain-expl-item"><span class="domain-expl-code" style="color:${subj.accent}">${esc(it.code)}</span><span class="domain-expl-tx">${esc(ACHV_EXPL[it.code])}</span></div>`).join('')}</div>`
     : '';
+  // 내용 체계(핵심 아이디어 + 범주별 내용 요소): 교육과정 문서의 영역별 표를 헤더 토글로 펼친다. 데이터 없는 과목은 버튼 없음.
+  const cs = (typeof CONTENT_SYS !== 'undefined') ? CONTENT_SYS[key] : null;
+  const csId = 'dcs_' + cid(key);
+  const csBtn = cs
+    ? `<button type="button" class="domain-expl-btn" aria-expanded="false" aria-controls="${csId}" data-onclick="app:toggleDomainExpl" data-args="${esc(JSON.stringify([csId]))}">내용 체계</button>`
+    : '';
+  const csList = arr => `<ul>${arr.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+  const csBox = cs
+    ? `<div class="domain-cs" id="${csId}" hidden>
+        <dl class="domain-cs-table">
+          <div class="domain-cs-row idea"><dt>핵심 아이디어</dt><dd>${csList(cs.idea)}</dd></div>
+          ${[['지식·이해', cs.know], ['과정·기능', cs.skill], ['가치·태도', cs.value]].map(([label, arr]) => `<div class="domain-cs-row"><dt>${label}</dt><dd>${csList(arr)}</dd></div>`).join('')}
+        </dl>
+      </div>`
+    : '';
   return `<div class="domain-section${col?' collapsed':''}" id="d_${cid(key)}">
     <div class="domain-header" data-key="${esc(key)}" data-onclick="app:toggleDomain">
       <div class="domain-left">
@@ -592,11 +607,13 @@ function domainSectionHtml(subj, d, collectedSet) {
           <span class="domain-name">${esc(d.name)}</span>
           <span class="domain-cnt">${d.items.length}개</span>
         </button>
+        ${csBtn}
         ${explBtn}
       </div>
       ${achvBtn}
       <button type="button" class="domain-copy-btn" data-onclick="app:copyDomain" data-args="${esc(JSON.stringify(['d_' + cid(key)]))}">${query ? '검색된 성취기준 복사' : '성취기준 모두 복사'}</button>
     </div>
+    ${csBox}
     <div class="domain-body" id="d_body_${cid(key)}">${d.items.map(it => stdCardHtml(subj, it, collectedSet)).join('')}</div>
     ${explBox}
   </div>`;
