@@ -1,4 +1,4 @@
-const CACHE = 'jungle-v96';
+const CACHE = 'jungle-v97';
 
 const ASSETS = [
   './',

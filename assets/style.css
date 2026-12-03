@@ -197,6 +197,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 /* 내용 체계 — 교육과정 문서의 표(범주 | 내용 요소)를 그대로 옮긴 2열 */
 .domain-cs{border-top:1px solid var(--g100);padding:16px 18px;background:var(--g50)}
 .domain-cs[hidden]{display:none}
+.domain-cs-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;font-size:13px;font-weight:600;color:var(--g600)}
 /* 교육과정 문서의 표처럼: 왼쪽 범주 칸은 음영+가운데 정렬, 오른쪽 내용 칸은 흰 바탕 */
 .domain-cs-table{margin:0;display:flex;flex-direction:column;border:1px solid var(--g300);border-radius:10px;overflow:hidden;background:var(--surface)}
 .domain-cs-row{display:grid;grid-template-columns:128px 1fr;border-top:1px solid var(--g200)}

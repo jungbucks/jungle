@@ -1,5 +1,5 @@
 import { matchesStandard, highlightStandard, uiToast, initScrollFades, particle } from './utils.js';
-import { esc, safeUrl, hi, cid, announce, setAccent, resetAccent, initDelegation, registerActions, clipboardWriteText, getAchvKey, findTextByCode } from './utils.js';
+import { esc, safeUrl, hi, cid, announce, setAccent, resetAccent, initDelegation, registerActions, clipboardWriteText, clipboardWriteHTML, getAchvKey, findTextByCode } from './utils.js';
 import { HS_SUBTAB_ORDER, HS_SUBTAB_LABELS, NON_SUBJECT_TYPES, ALL_ITEMS, LP_SEM_DEFAULTS, HOME_CARD_META, NAV, PLAN_TOOLS, AI_TOOLS } from './state.js';
 import { renderSimulator } from './simulator.js';
 import { renderChasi } from './chasi.js';
@@ -593,6 +593,7 @@ function domainSectionHtml(subj, d, collectedSet) {
   const csList = arr => `<ul>${arr.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
   const csBox = cs
     ? `<div class="domain-cs" id="${csId}" hidden>
+        <div class="domain-cs-bar"><span>${esc(subj.name)} · ${esc(d.name)} 내용 체계</span><button type="button" class="domain-copy-btn" data-onclick="app:copyCs" data-args="${esc(JSON.stringify([key]))}">표 복사</button></div>
         <dl class="domain-cs-table">
           <div class="domain-cs-row idea"><dt>핵심 아이디어</dt><dd>${csList(cs.idea)}</dd></div>
           ${[['지식·이해', cs.know], ['과정·기능', cs.skill], ['가치·태도', cs.value]].map(([label, arr]) => `<div class="domain-cs-row"><dt>${label}</dt><dd>${csList(arr)}</dd></div>`).join('')}
@@ -771,6 +772,27 @@ function render() {
 }
 
 // --- Copy ---
+// 내용 체계 표 복사 — 한글(HWP)·워드에 표로 붙도록 HTML 표(색은 리터럴 hex, 규칙 5) + 탭 구분 일반 텍스트를 함께 쓴다.
+const CS_ROWS = [['핵심 아이디어', 'idea'], ['지식·이해', 'know'], ['과정·기능', 'skill'], ['가치·태도', 'value']];
+function csCopyPayload(key) {
+  const cs = CONTENT_SYS[key];
+  if (!cs) return null;
+  const th = 'border:1px solid #000;padding:6px 10px;background:#E5E7EB;text-align:center;vertical-align:middle;font-weight:bold;white-space:nowrap';
+  const td = 'border:1px solid #000;padding:6px 10px;text-align:left;vertical-align:middle';
+  const row = ([label, k]) => `<tr><td style="${th}">${label}</td><td style="${td}">${cs[k].map(t => '· ' + esc(t)).join('<br>')}</td></tr>`;
+  const html = `<table style="border-collapse:collapse"><tbody>${row(CS_ROWS[0])}<tr><td style="${th}">범주</td><td style="${th}">내용 요소</td></tr>${CS_ROWS.slice(1).map(row).join('')}</tbody></table>`;
+  const plain = CS_ROWS.map(([label, k]) => cs[k].map((t, i) => (i ? '' : label) + '\t' + t).join('\n')).join('\n');
+  return { html, plain };
+}
+async function copyCs(key, el) {
+  const p = csCopyPayload(key);
+  if (!p) return;
+  if (!await clipboardWriteHTML(p.html, p.plain)) { uiToast('복사하지 못했습니다. 다시 시도하거나 표를 직접 선택해 복사하세요.', { isErr: true }); return; }
+  const orig = el.textContent;
+  el.textContent = '복사됨!'; el.classList.add('ok');
+  setTimeout(() => { el.textContent = orig; el.classList.remove('ok'); }, 1400);
+}
+
 async function copyDomain(sectionId, el) {
   const section = document.getElementById(sectionId);
   if (!section) return;
@@ -871,6 +893,7 @@ registerActions('click', {
   'app:copy':           function(el) { doCopy(el); },
   'app:toggleDomain':   function(el) { toggleDomain(el.dataset.key); },
   'app:copyDomain':     function(el, e, secId) { copyDomain(secId, el); },
+  'app:copyCs':         function(el, e, key) { copyCs(key, el); },
   'app:achv':           function(el, e, key, accent, label) { openAchvModal(key, accent, label); },
   'app:toggleDomainExpl': function(el, e, id) { const b = document.getElementById(id); if (!b) return; const o = b.hidden; b.hidden = !o; el.setAttribute('aria-expanded', o ? 'true' : 'false'); el.classList.toggle('on', o); },
   'app:semAchv':        function(el, e, subjId, accent) { openSemesterAchvPicker(subjId, accent); },
