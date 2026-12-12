@@ -158,8 +158,16 @@ try {
 } catch (e) { fail('보안 회귀 — ' + ((e.stderr || '').trim() || e.message)); }
 //  계산이 아니라 "화면에 무엇이 찍히는가"를 지킨다. 규칙은 tools/invariants.mjs.
 try {
-  execFileSync(process.execPath, [join(root, 'tools', 'search-tests.mjs')], {timeout:30000, windowsHide:true});
-  ok('검색 회귀 10건 · 복사 결과 회귀 5건 · 사이트 검색 회귀 6건 통과');
+  const result = execFileSync(process.execPath, [join(root, 'tools', 'search-tests.mjs')], {encoding:'utf8',timeout:30000, windowsHide:true});
+  ok(result.trim().split(/\r?\n/).join(' · '));
+  const {__stdTest} = await import(pathToFileURL(join(assetsDir,'app.js')).href);
+  const subjects = SUBJECTS.filter(s => s.domains?.length);
+  for (const q of ['AI', '머신러닝', '인공지능', '기계학습']) {
+    const r = __stdTest.searchResults(subjects, q);
+    const codes = r.results.flatMap(g => g.domains.flatMap(d => d.items.map(i => i.code)));
+    if (!r.related || new Set(codes).size !== r.exact + r.related) fail(q + ' 관련어 누락 또는 중복');
+    if (q === '인공지능' && !r.exact) fail('원문 일치 누락');
+  }
 } catch (e) { fail('검색 회귀 검사 실패: ' + (e.stderr?.toString() || e.message)); }
 
 head('[6] 렌더 불변식 (화면 카탈로그 × 규칙)');

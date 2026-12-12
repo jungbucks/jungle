@@ -355,7 +355,8 @@ export function findTextByCode(code) {
 
 // 검색용 문자열만 정규화한다. 원문과 복사 데이터는 변경하지 않는다.
 function searchNormalized(value) {
-  return value.normalize('NFKC').toLowerCase().replace(/[‐‑‒–—−]/g, '-').replace(/[\s\[\]]/g, '');
+  // 코드 구분 기호를 생략해도 원문과 같은 범위로 강조한다.
+  return value.normalize('NFKC').toLowerCase().replace(/[\s\[\]‐‑‒–—−-]/g, '');
 }
 function searchTokens(query) {
   return query.trim().split(/\s+/).map(searchNormalized).filter(Boolean);

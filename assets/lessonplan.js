@@ -158,7 +158,7 @@ function lpShowWeekNote(which, val) {
 }
 function lpSetStartMW(val) {  lessonState.startMW = val.trim();  lpSave(); lpShowWeekNote('start', val);}
 function lpSetEndMW(val) {  lessonState.endMW = val.trim();  lpSave(); lpShowWeekNote('end', val);}
-async function lpGenerate() {
+async function lpGenerate(withCollected = false) {
   if (lpWeekError(lessonState.startMW) || lpWeekError(lessonState.endMW)) {
     uiToast('시작·종료 주차를 확인하세요 (예: 3/1 = 3월 1주).', { isErr: true });
     return;
@@ -169,6 +169,7 @@ async function lpGenerate() {
   lessonState.rows = weeks.map(mw => lpNewRow(mw));
   delete lessonState.chasiTotal; // 직접 만든 주차는 차시 계산기 기준이 아니다
   lessonState.generated = true;
+  if (withCollected) { lpFillCollected(); return; }
   lpSave(); lpRerender();
 }
 function lpRowHasData(r) {
@@ -287,7 +288,7 @@ planCtx.provide('lessonApplyChasi', lpApplyChasi);
 function lpFillCollected() {
   const items = lpSubjectItems();
   const byCode = new Map(items.map(it => [it.code, it]));
-  const mine = collected.filter(c => byCode.has(c.code));
+  const mine = collected.filter(c => c.sid === planCtx.get().subjectId && byCode.has(c.code));
   const others = collected.length - mine.length;
   if (!mine.length) {
     uiToast(collected.length ? '담은 성취기준 중 이 과목의 것이 없습니다. 과목을 확인하세요.' : '먼저 성취기준 화면에서 체크박스로 성취기준을 담으세요.', { isErr: true });
@@ -298,15 +299,16 @@ function lpFillCollected() {
   const empty = lessonState.rows.filter(r => r.kind === 'lesson' && !r.linkedCodes.length);
   let placed = 0;
   empty.forEach(r => {
-    const c = queue.shift();
-    if (!c) return;
+    const idx = queue.findIndex(c => !r.domain || r.domain === byCode.get(c.code).domain);
+    if (idx < 0) return;
+    const [c] = queue.splice(idx, 1);
     r.linkedCodes = [c.code];
     if (!r.domain) r.domain = byCode.get(c.code).domain;
     placed++;
   });
   lpSave(); lpRerender();
   const notes = [`${placed}개를 빈 주차에 넣었습니다.`];
-  if (queue.length) notes.push(`빈 주차가 모자라 ${queue.length}개는 넣지 못했습니다.`);
+  if (queue.length) notes.push(`단원에 맞는 빈 주차가 없어 ${queue.length}개는 넣지 못했습니다.`);
   if (mine.length - placed - queue.length > 0) notes.push(`${mine.length - placed - queue.length}개는 이미 계획표에 있습니다.`);
   if (others) notes.push(`다른 과목 ${others}개는 건너뛰었습니다.`);
   uiToast(notes.join(' '));
@@ -427,7 +429,7 @@ function renderLessonTable(selSubj) {
       <td><button class="lp-del-row" data-onclick="lp:delRow" data-args="${ai}" aria-label="${i + 1}행 삭제">✕</button></td>
     </tr>`;
   }).join('');
-  const nCollected = collected.length;
+  const nCollected = collected.filter(c => c.sid === planCtx.get().subjectId).length;
   return `<div class="lp-tools">
       <button class="pbtn sec" data-onclick="lp:auto" title="이 과목의 성취기준을 수업 주차 수에 맞게 순서대로 나눠 넣습니다">자동 배분</button>
       <button class="pbtn sec" data-onclick="lp:fillCollected"${nCollected ? '' : ' disabled'} title="담은 성취기준을 빈 수업 주차에 순서대로 넣습니다">담은 성취기준으로 채우기${nCollected ? ` (${nCollected})` : ''}</button>
@@ -454,6 +456,7 @@ function renderLessonTable(selSubj) {
 }
 function renderLessonPlan() {
   const selSubj = SUBJECTS[lessonState.subjectIdx];
+  const fromPanel = collected.filter(c => c.sid === selSubj.id);
   const tableHtml = lessonState.generated
     ? renderLessonTable(selSubj)
     : emptySteps(['주차 설정(또는 차시 계산기에서 반영)', '계획표 생성', '성취기준 배치 후 표 복사']);
@@ -476,7 +479,8 @@ function renderLessonPlan() {
         ${weekField('start', '시작 주차', lessonState.startMW)}
         ${weekField('end', '종료 주차', lessonState.endMW)}
         <div class="eval-field" style="flex-direction:row;gap:8px;align-items:center;flex-wrap:wrap">
-          <button class="eval-gen-btn" data-onclick="lp:generate">계획표 생성</button>
+          ${!lessonState.generated && fromPanel.length ? `<button class="eval-gen-btn" data-onclick="lp:generateCollected">담은 기준 ${fromPanel.length}개로 계획표 생성</button>` : ''}
+          <button class="${!lessonState.generated && fromPanel.length ? 'pbtn sec' : 'eval-gen-btn'}" data-onclick="lp:generate">${!lessonState.generated && fromPanel.length ? '빈 계획표 생성' : '계획표 생성'}</button>
           <button class="pbtn pri lp-copy-btn" data-onclick="lp:copy"${!lessonState.generated?' disabled':''}>표 복사</button>
           <button class="pbtn sec" data-onclick="lp:reset">초기화</button>
         </div>
@@ -500,6 +504,7 @@ export const __lpTest = { status: lpStatus, planByDomain: lpPlanByDomain, applyC
 // ── 이벤트 위임 등록 (인라인 핸들러 대체) ──
 registerActions('click', {
   'lp:generate':  function() { lpGenerate(); },
+  'lp:generateCollected': function() { if (!lessonState.generated) lpGenerate(true); },
   'lp:copy':      function() { lpCopy(); },
   'lp:reset':     function() { lpReset(); },
   'lp:addRow':    function() { lpAddRow(); },

@@ -519,6 +519,9 @@ $('#resetView').onclick=()=>{
 };
 
 syncLegend(); updateTiers(d3.zoomTransform(svg.node())); placeCoach();
+// 정글에서 연 기준을 먼저 보여 준다. 해시는 서버나 오프라인 캐시 키에 포함되지 않는다.
+const linked = byId.get(new URLSearchParams(location.hash.slice(1)).get('code'));
+if (linked?.type === 'std') focusNode(linked);
 addEventListener('resize',()=>{ updateTiers(d3.zoomTransform(svg.node())); placeCoach(); });
 
 window.STDMAP={ nodes, links, tierOf, focus:id=>{const n=byId.get(id); if(n)focusNode(n);} };   // 프로브용

@@ -179,6 +179,12 @@ function evalStatus() {
   return evalRatioSum(evalState.items) === 100 && all.length && all.every(c => linked.has(c)) ? 'done' : 'draft';
 }
 planCtx.provide('evalStatus', evalStatus);
+planCtx.provide('evalProgress', () => {
+  if (!evalState.generated) return null;
+  const linked = evalLinkedSet();
+  const base = evalCoverageBase();
+  return { missing: base.codes.filter(code => !linked.has(code)).length, semester: base.semester };
+});
 
 function evalLinkedSet() {  
   const s = new Set();  

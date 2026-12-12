@@ -1,4 +1,4 @@
-const CACHE = 'jungle-v97';
+const CACHE = 'jungle-v98';
 
 const ASSETS = [
   './',
@@ -46,6 +46,9 @@ const ASSETS = [
   './images/apps/teacher-pay.png',
   './assets/affective.js',
   './assets/planctx.js',
+  './std-map/index.html',
+  './std-map/lib/d3.v7.min.js',
+  './std-map/data/graph-data.js',
 ];
 
 // ── install: 개별 캐싱 (파일 하나가 404여도 나머지는 캐시) ──

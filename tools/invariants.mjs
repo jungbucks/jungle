@@ -149,6 +149,16 @@ export const RULES = [
     가짜: { html: '<svg class="cover-tree" viewBox="0 0 480 440"></svg>', meta: {} },
   },
   {
+    id: 'standard-related-content',
+    왜: '카드에서 관련 기준이나 수업 자료를 펼칠 때 다른 기준의 코드를 전달하지 않도록 한다.',
+    대상: 'stdCard',
+    검사: s => {
+      const tag = s.html.match(/<summary\b[^>]*data-onclick="app:study"[^>]*>/)?.[0] || '';
+      return attribute(tag,'data-code') === s.meta.code ? null : '자료 펼침 버튼과 성취기준 코드가 다르다';
+    },
+    가짜: { html: '<summary data-onclick="app:study" data-code="[9정01-01]">수업 자료</summary>', meta:{code:'[12정03-02]'} },
+  },
+  {
     id: 'standard-checkbox-name',
     왜: '담기 체크박스는 화면 읽기 도구에도 어떤 성취기준을 선택하는지 알려야 한다.',
     대상: 'stdCard',

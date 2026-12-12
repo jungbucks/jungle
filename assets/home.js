@@ -1,4 +1,5 @@
 import { esc, registerActions } from './utils.js';
+import * as planCtx from './planctx.js';
 import { NAV, STANDARDS_IDS, HOME_CARD_META, PLAN_TOOLS, PLAN_FLOW, AI_TOOLS } from './state.js';
 
 
@@ -73,23 +74,23 @@ export function recentItems() {
   } else if (STANDARDS_IDS.includes(last) && idxOf(last) >= 0) {
     items.push({ label: SUBJECTS[idxOf(last)].name + ' 성취기준 이어서', action: 'app:subject', args: [idxOf(last)] });
   }
-  // 수업/평가계획: 지금 기준(과목·학기) 슬롯에 만든 계획이 있으면
-  const ctx = readJSON('jungle_plan_ctx');
-  const slot = ctx ? ctx.subjectId + ':' + ctx.semester : '';
-  const has = key => { const d = readJSON(key); const s = d && d.slots ? d.slots[slot] : null; return !!(s && s.generated); };
-  const evalHas = has('jungle_evalplan'), lessonHas = has('jungle_lesson_plan');
-  if ((evalHas || lessonHas) && !last.startsWith('evalplan:')) {
-    const subj = SUBJECTS.find(s => s.id === ctx.subjectId);
-    items.push({ label: '수업/평가계획 이어서 · ' + (subj ? subj.name : '') + ' ' + ctx.semester + '학기', action: 'app:epSubtabNav', args: [evalHas ? 'eval' : 'lesson'] });
-  }
   const col = readJSON('jungle_collected');
   if (Array.isArray(col) && col.length) items.push({ label: '담은 성취기준 ' + col.length + '개', action: 'app:openCollected', args: [] });
   return items.slice(0, 3);
 }
 export function renderRecent() {
-  const items = recentItems();
-  if (!items.length) return '';
-  return '<span class="home-recent-label">최근 작업</span>' + items.map(it =>
+  const ctx = planCtx.get(), lesson = planCtx.consume('lesson'), progress = planCtx.consume('evalProgress');
+  const stats = [];
+  if (lesson?.generated) {
+    const weeks = new Set(lesson.rows.map(r => planCtx.formatMW(r.monthWeek)).filter(Boolean));
+    stats.push(['lesson', '수업계획 ' + weeks.size + '주 작성']);
+  }
+  if (progress) stats.push(['eval', '평가계획 성취기준 ' + (progress.missing ? progress.missing + '개 미연결' : '모두 연결') + (progress.semester ? '' : ' (학년 전체)')]);
+  const items = recentItems().filter(it => it.action !== 'app:epSubtabNav' || !stats.some(([k]) => k === it.args[0]));
+  if (!items.length && !stats.length) return '';
+  const summary = stats.length ? `<div class="recent-plan"><strong>${esc(planCtx.subject().name)} · ${ctx.year}학년도 ${ctx.semester}학기</strong>
+    <div>${stats.map(([k, label]) => `<button type="button" data-onclick="app:epSubtabNav" data-args='["${k}"]'>${label}</button>`).join('')}</div></div>` : '';
+  return '<span class="home-recent-label">이어서 작업하기</span>' + summary + items.map(it =>
     '<button type="button" class="home-recent-chip" data-onclick="' + it.action + '"' + (it.args.length ? ' data-args="' + esc(JSON.stringify(it.args)) + '"' : '') + '>' + esc(it.label) + '</button>').join('');
 }
 

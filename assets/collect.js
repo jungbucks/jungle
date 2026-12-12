@@ -25,7 +25,7 @@ function saveCollected() {
 function onCheck(chk) {
   const { code, text, sid } = chk.dataset;
   if (chk.checked) {
-    if (!collected.some(c => c.code === code)) { collected.push({ code, text, sid }); uiToast('성취기준을 담았습니다.'); }
+    if (!collected.some(c => c.code === code)) { collected.push({ code, text, sid }); uiToast('성취기준을 담았습니다.', {duration:1400}); }
   } else {
     collected = collected.filter(c => c.code !== code);
   }
@@ -45,13 +45,13 @@ export function clearCollect() {
   saveCollected(); updatePanel();
 }
 
-export async function copyAll() {
-  if (!collected.length) return;
-  const text = collected.map(c => c.code + ' ' + c.text).join('\n');
-  const btn = document.getElementById('copyAllBtn');
+export async function copyAll(items = collected, btn = document.getElementById('copyAllBtn')) {
+  if (!items.length) return;
+  const text = items.map(c => c.code + ' ' + c.text).join('\n');
+  const original = btn.textContent;
   if (!await clipboardWriteText(text)) { uiToast('복사하지 못했습니다. 다시 시도하거나 담은 항목을 파일로 저장하세요.', { isErr: true }); return; }
   btn.textContent = '복사됨!';
-  setTimeout(() => btn.textContent = '전체 복사', 1400);
+  setTimeout(() => btn.textContent = original, 1400);
 }
 
 export function togglePanel() {
@@ -92,13 +92,21 @@ export function updatePanel() {
     body.innerHTML = '<div style="text-align:center;padding:24px;color:var(--g600);font-size:14px">담은 성취기준이 없습니다.</div>';
     return;
   }
-  body.innerHTML = collected.map(c => {
-    const subj = SUBJECTS.find(s => s.id === c.sid) || SUBJECTS[0];
-    return `<div class="p-item">
-      <span class="p-item-code" style="background:${subj.aLight};color:${subj.accent}">${esc(c.code)}</span>
-      <span class="p-item-text">${esc(c.text)}</span>
-      <button class="p-item-rm" data-rm="${esc(c.code)}" aria-label="${esc(c.code)} 삭제">×</button>
-    </div>`;
+  const ids = [...new Set(collected.map(c => c.sid))];
+  body.innerHTML = ids.map(sid => {
+    const group = collected.filter(c => c.sid === sid);
+    const subject = SUBJECTS.find(s => s.id === sid);
+    const action = (key, label) => `<button type="button" data-onclick="app:collectedTool" data-sid="${esc(sid)}" data-tool="${key}">${label}</button>`;
+    return `<section class="collect-subject">
+      <div class="collect-heading"><strong>${esc(subject?.name || '기타')} · ${group.length}개</strong>
+      <button type="button" data-onclick="collect:copySubject" data-sid="${esc(sid)}" aria-label="${esc(subject?.name || '기타')} 성취기준 복사">이 과목 복사</button></div>
+      <div class="collect-tools">${action('lesson', '수업계획 시작')}${action('rubric', '수행평가 설계')}${action('idea', 'AI 수업 아이디어')}</div>
+      ${group.map(c => `<div class="p-item">
+        <span class="p-item-code" style="background:${subject?.aLight || 'var(--brand-soft)'};color:${subject?.accent || 'var(--brand)'}">${esc(c.code)}</span>
+        <span class="p-item-text">${esc(c.text)}</span>
+        <button class="p-item-rm" data-rm="${esc(c.code)}" aria-label="${esc(c.code)} 삭제">×</button>
+      </div>`).join('')}
+    </section>`;
   }).join('');
 }
 
@@ -126,6 +134,9 @@ document.getElementById('panelBody').addEventListener('click', e => {
 });
 
 // 성취기준 카드 체크박스 (기존 마크업의 data-onchange="app:check" 이름 유지)
+registerActions('click', {
+  'collect:copySubject': el => copyAll(collected.filter(c => c.sid === el.dataset.sid), el),
+});
 registerActions('change', {
   'app:check': function(el) { onCheck(el); },
 });

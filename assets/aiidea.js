@@ -12,6 +12,13 @@ let aiideaCount = 3;
 let _aiideaResults = null;
 let _collectedOpen = false;
 
+export function prepareIdea(items) {
+  aiideaSetGrade(items[0].sid === 'middle' ? '중학교' : '고등학교');
+  const topic = document.getElementById('aiideaTopic');
+  topic.value = items.map(it => it.code + ' ' + it.text).join('\n');
+  topic.focus({preventScroll:true});
+}
+
 function gradeBtn(g)  { return `<button class="codevar-lang-btn aiidea-opt-btn${aiideaGrade===g?' active':''}" data-opt="grade" data-value="${g}" data-onclick="ai:grade" data-args="${esc(JSON.stringify([g]))}">${g}</button>`; }
 function timeBtn(t)   { return `<button class="codevar-lang-btn aiidea-opt-btn${aiideaTime===t?' active':''}" data-opt="time" data-value="${t}" data-onclick="ai:time" data-args="${esc(JSON.stringify([t]))}">${t}</button>`; }
 function countBtn(n)  { return `<button class="codevar-lang-btn aiidea-opt-btn${aiideaCount===n?' active':''}" data-opt="count" data-value="${n}" data-onclick="ai:count" data-args="[${n}]">${n}개</button>`; }

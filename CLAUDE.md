@@ -16,7 +16,8 @@
 | 고치려는 것 | 파일 |
 |---|---|
 | 성취기준·과목·사이트·앱 **데이터** | `assets/data.js` (+ 새 키는 boot.js 브리지 확인) |
-| 홈 화면 렌더·온보딩 | `assets/home.js` (+ index.html 정적 셸, 규칙 10) |
+| 홈 화면 렌더·온보딩 | `assets/home.js` (이어서 작업하기는 planctx의 lesson·evalProgress 사용, 검색창 아래 업무 바로가기는 index.html 정적 셸) |
+| 성취기준 관련 기준·수업 자료 | `assets/resources.js`의 relatedFor·studyPaths·studyTools, `std-map/data/graph-data.js`의 개념 태그, `std-map/index.html#code=…`로 선택 |
 | 라우터·탭·검색·init·디스패치 | `assets/app.js` |
 | 교육과정 개요(지도·비교·안내·DS+AI) | `assets/overview.js` |
 | 편성 시뮬레이터 | `assets/simulator.js` |

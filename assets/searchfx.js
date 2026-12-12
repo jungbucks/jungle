@@ -11,7 +11,7 @@ export function initTypedPlaceholder(input, isIdle) {
   ];
   let phase = 'intro', qi = 0, ci = 0, typing = true, timer = null;
   // 모션 줄이기(prefers-reduced-motion: reduce)면 타자 애니메이션 대신 고정 문구 — 설정이 바뀌면 바로 따른다
-  const STATIC = '성취기준 검색 (예: 알고리즘, 12정01-01)';
+  const STATIC = '성취기준 검색 (예: 12정01-01)';
   const RM = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   const reduced = () => !!(RM && RM.matches);
 

@@ -74,23 +74,38 @@ async function rubricReset() {
   rubricState = rubricLoad();
   rubricRerender();
 }
-function rubricOpenModal() {
+export function rubricOpenModal(extraCodes = []) {
   openStdPicker({
     title: '성취기준 선택',
+    hint: extraCodes.length ? '담은 기준과 기존 선택을 함께 표시했습니다. 확인을 누르면 적용됩니다.' : '',
     subjectIdx: rubricState.subjectIdx,
     lockSubject: true,
-    preselected: rubricState.selectedCodes,
+    preselected: [...new Set([...rubricState.selectedCodes, ...extraCodes])],
     selectAll: true,
-    onConfirm: (codes) => {
+    onConfirm: async (codes) => {
+      const removed = rubricState.rubricRows.filter(row => !codes.includes(row.code));
+      if (removed.length && !(await uiConfirm('선택을 해제한 성취기준 ' + removed.length + '개의 채점 행을 삭제할까요?', {okLabel:'삭제하고 적용'}))) return;
+      if (removed.length) rubricState.rubricRows = rubricState.rubricRows.filter(row => codes.includes(row.code));
       rubricState.selectedCodes = codes;
+      if (rubricState.generated && codes.length && rubricState.totalScore) {
+        rubricGenerate(); // 같은 기준의 기존 채점 행은 유지하고 추가한 기준에만 빈 행을 만든다.
+        return;
+      }
       rubricSave();
       rubricRerender();
     }
   });
 }
 function rubricSetEvalName(v)  { rubricState.evalName = v; rubricSave(); }
-function rubricSetTotal(v)     { rubricState.totalScore = v; rubricSave(); rubricRerender(); }
-function rubricSetBase(v)      { rubricState.baseScore = v; rubricSave(); rubricRerender(); }
+function refreshRubricPreview() {
+  const preview = document.querySelector('.rubric-preview-area');
+  if (!preview) return;
+  const fragment = document.createElement('template');
+  fragment.innerHTML = renderRubric();
+  preview.replaceWith(fragment.content.querySelector('.rubric-preview-area'));
+}
+function rubricSetTotal(v)     { rubricState.totalScore = v; rubricSave(); refreshRubricPreview(); }
+function rubricSetBase(v)      { rubricState.baseScore = v; rubricSave(); refreshRubricPreview(); }
 function rubricSetTask(v)      { rubricState.task = v; rubricSave(); }
 function rubricAddRow(code) {
   const entry = (rubricState.rubricRows || []).find(function(r) { return r.code === code; });

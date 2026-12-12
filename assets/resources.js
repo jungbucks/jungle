@@ -1,5 +1,63 @@
 import { esc, safeUrl, registerActions } from './utils.js';
 
+// 은하의 개념으로 다른 과목을 찾고, 원문·URL은 정글의 현재 자료를 쓴다.
+// 교사가 따라가기 좋은 연결은 공통 태그 수보다 먼저 보여 준다.
+const studyPaths = {
+  '[12정03-02]': ['[9정03-03]', '[12정과03-06]', '[프그01-03]'],
+  '[12정03-03]': ['[9정03-04]', '[12정과03-01]', '[12인기01-04]'],
+  '[9정03-03]': ['[12정03-02]', '[12정과03-06]'],
+  '[12정과03-06]': ['[9정03-03]', '[12정03-02]'],
+};
+const studyTools = [
+  [/정렬/, ['한눈에 보는 정렬 실험실'], ['Python Tutor', 'Google Colab']],
+  [/암호|정보보호|보안/, ['암호의 세계'], ['소프트웨어야 놀자', 'code.org']],
+  [/피지컬|사물인터넷|센서/, [], ['마이크로비트', 'Wokwi']],
+  [/기계학습|인공지능|딥러닝/, [], ['Teachable Machine', 'TensorFlow Playground']],
+  [/데이터|시각화/, ['데이터 과학 학습 시리즈'], ['Orange3', 'Google Colab']],
+  [/프로그램|프로그래밍|알고리즘|자료구조|디버깅|추상화|개발 절차/, ['파이썬 개념 시각화'], ['Python Tutor', 'Replit']],
+  [/윤리|디지털 문화|사회 영향|진로/, ['소프트웨어와 생활 학습 시리즈'], ['커리어넷', '에듀넷']],
+  [/협력|프로젝트|사례 탐구/, ['마크다운 연습장'], ['Padlet', 'Miro']],
+];
+const stdIndex = new Map(SUBJECTS.flatMap(s => (s.domains || []).flatMap(d =>
+  d.items.map(item => [item.code, { ...item, sid:s.id, name:s.name }]))));
+export function relatedFor(code) {
+  const item = stdIndex.get(code);
+  if (!item) return null;
+  const nodes = window.STD_GRAPH?.nodes || [];
+  const tags = nodes.find(n => n.id === code)?.tags || [];
+  const related = [];
+  const candidates = nodes.filter(n => n.type === 'std' && stdIndex.has(n.id))
+    .map(n => ({ id:n.id, score:n.tags.filter(t => tags.includes(t)).length }))
+    .filter(n => n.score).sort((a,b) => b.score - a.score);
+  for (const id of [...(studyPaths[code] || []), ...candidates.map(n => n.id)]) {
+    const other = stdIndex.get(id);
+    if (other && other.sid !== item.sid && !related.some(r => r.sid === other.sid)) related.push(other);
+    if (related.length === 3) break;
+  }
+  const [, apps, sites] = studyTools.find(([pattern]) => pattern.test(item.text + ' ' + tags.join(' ')))
+    || [null, [], ['에듀넷', '소프트웨어야 놀자']];
+  const catalog = [...APPSTORE_APPS, ...RECOMMENDED_SITES.flatMap(g => g.items)];
+  const links = [...apps, ...sites].map(name => catalog.find(t => t.name === name)).filter(Boolean);
+  return { item, tags, related, links };
+}
+
+export function relatedHtml(code) {
+  const data = relatedFor(code);
+  if (!data) return '';
+  const { item, tags, related, links } = data;
+  const jump = r => `<button type="button" data-onclick="app:relatedStd" data-code="${esc(r.code)}"><strong>${esc(r.name)} ${esc(r.code)}</strong> ${esc(r.text)}</button>`;
+  const external = (url, name) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${esc(name)} <span aria-hidden="true">↗</span><span class="sr-only">새 탭에서 열기</span></a>`;
+  return `<div class="study-links">
+    <div class="study-heading">관련 개념 <strong>${esc(tags.join(' · ') || item.name)}</strong></div>
+    ${related.length ? `<div class="study-standards">${related.map(jump).join('')}</div>` : ''}
+    <div class="study-tools">
+      ${external('std-map/index.html#code=' + encodeURIComponent(code), '성취기준 은하에서 보기')}
+      ${links.map(t => external(safeUrl(t.url), t.name)).join('')}
+      <button type="button" data-onclick="app:stdIdea" data-code="${esc(code)}">AI 수업 아이디어 만들기</button>
+    </div>
+  </div>`;
+}
+
 // resources.js — 수업 사이트(fav) · 추천 SW(swrec) 렌더링
 // 자료실 공통 문법: ov-head 표준 헤더 + rs-sec-hd 섹션 헤더 + rs-tile 이니셜/아이콘 타일
 

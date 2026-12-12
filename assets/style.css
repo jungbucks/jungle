@@ -2128,8 +2128,8 @@ body:has(.home-guide-modal[open]){overflow:hidden}
 .no-res-retry{margin-top:16px}
 /* 홈 '최근 작업' 칩 — 검색창 바로 아래, 저장 데이터가 없으면 영역째 숨김 */
 .home-recent{display:none}
-.home-cover:has(.home-mode) .home-recent:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:8px;grid-column:1;grid-row:3;margin-top:12px}
-.home-cover:has(.home-mode) .home-recent:not([hidden]) ~ .home-cover-tools{grid-row:4}
+.home-cover:has(.home-mode) .home-recent:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;grid-column:1/-1;grid-row:4;margin-top:16px;padding:12px 16px;background:var(--brand-soft);border-radius:12px;position:relative}
+.home-cover:has(.home-mode) .home-cover-tools{grid-row:5}
 .home-recent-label{font-size:13px;font-weight:600;color:var(--g500);margin-right:2px}
 .home-recent-chip{font:inherit;font-size:14px;font-weight:600;min-height:36px;padding:6px 14px;border:1px solid var(--brand-line);border-radius:999px;background:var(--brand-soft);color:var(--brand-dark);cursor:pointer}
 .home-recent-chip:hover{border-color:var(--brand)}
@@ -2164,4 +2164,60 @@ body:has(.home-guide-modal[open]){overflow:hidden}
   .home-cover .hero-sub{font-size:20px;margin:8px 0 14px}
   .cover-tree{height:240px;width:34%;top:8px}
   .home-nav-section{padding:14px 0}
+}
+
+/* 검색에서 학기 업무로 */
+.home-quick{display:none}
+.home-cover:has(.home-mode) .home-quick{display:grid;grid-column:1;grid-row:3;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.home-quick button,.collect-tools button,.study-tools :is(a,button){display:inline-flex;justify-content:center;align-items:center;gap:6px;min-height:44px;border:1px solid var(--brand-line);border-radius:8px;background:var(--surface);font:inherit;font-size:14px;font-weight:600;color:var(--brand-dark);cursor:pointer;text-decoration:none;word-break:keep-all}
+.home-quick svg{stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.home-quick button:hover,.collect-tools button:hover,.study-tools :is(a,button):hover{background:var(--brand-soft);border-color:var(--brand)}
+.home-recent .home-recent-label{color:var(--brand-dark);font-size:15px;font-weight:700}
+.recent-plan,.recent-plan>div{display:flex;align-items:center;flex-wrap:wrap;gap:0 16px;font-size:14px;color:var(--g800)}
+.recent-plan button,.collect-heading button,.study-standards button{background:none;border:0;cursor:pointer;text-align:left;color:var(--brand-dark);font:inherit;min-height:44px}
+.recent-plan button,.collect-heading button,.search-scope-banner a{color:var(--brand-dark);text-decoration:underline;text-underline-offset:4px}
+.home-recent .home-recent-chip{background:var(--surface);min-height:44px}
+@media(max-width:1150px){
+  .home-cover:has(.home-mode) .home-quick{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .home-cover:has(.home-mode) .home-recent:not([hidden]){padding:16px}
+  .recent-plan{display:block}
+  .home-cover:has(.home-mode) .home-cover-tools{margin-top:16px}
+}
+
+/* 원문과 관련어를 구분하고, 기준별 자료는 필요할 때 펼친다. */
+.related-heading{font-size:18px;margin:28px 0 8px;scroll-margin-top:128px;color:var(--g900)}
+.related-heading span{font-weight:500;font-size:15px;color:var(--g600);margin-left:8px}
+.std-study{grid-column:2;min-width:0;font-size:14px;line-height:1.6}
+.std-study summary{cursor:pointer;color:var(--brand-dark);font-weight:600;width:fit-content;padding:6px 0}
+.study-links{padding:12px 16px;background:var(--g50);border-radius:10px;margin:4px 0}
+.study-heading{color:var(--g600);margin-bottom:4px}
+.study-heading strong{margin-left:8px;color:var(--g800)}
+.study-standards button{display:block;width:100%;padding:8px 0;color:var(--g700);line-height:1.6;border-bottom:1px solid var(--g200)}
+.study-standards strong{color:var(--brand-dark);margin-right:6px}
+.study-standards button:hover strong{text-decoration:underline;text-underline-offset:3px}
+.study-tools,.collect-tools{display:flex;gap:8px;flex-wrap:wrap}
+.study-tools{margin-top:12px}
+.study-tools :is(a,button),.collect-tools button{padding:8px 12px}
+.study-tools button{background:var(--brand-soft)}
+.collect-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--g800);font-size:15px}
+.collect-heading button{font-size:14px}
+.collect-subject+.collect-subject{border-top:1px solid var(--g300);padding-top:8px;margin-top:12px}
+.collect-tools{margin-bottom:8px}
+.panel-actions{margin-left:auto}
+.collect-panel .pbtn{min-height:44px}
+:is(.home-quick,.home-recent,.std-study,.collect-subject) :is(button,a,summary):focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media(max-width:760px){
+  .std-study{grid-column:1/-1}
+  .std-study summary{min-height:44px;padding:10px 0}
+  .study-links{padding:12px}
+  .study-standards strong{display:block}
+  .study-tools :is(a,button),.collect-tools button{flex:1 1 auto}
+  .collect-panel{max-height:80dvh}
+  .collect-panel .panel-body{padding:4px 16px 16px}
+  .collect-panel .panel-header{display:grid;grid-template-columns:1fr auto;gap:8px;padding:8px 16px}
+  .collect-panel #panelCloseBtn{grid-row:1;grid-column:2}
+  .collect-panel .panel-actions{grid-column:1/-1;margin:0}
+  .collect-panel .panel-actions .pbtn{flex:1 1 auto;padding:6px}
 }

@@ -1,18 +1,18 @@
-import { matchesStandard, highlightStandard, uiToast, initScrollFades, particle } from './utils.js';
+import { matchesStandard, highlightStandard, uiToast, uiConfirm, initScrollFades, particle } from './utils.js';
 import { esc, safeUrl, hi, cid, announce, setAccent, resetAccent, initDelegation, registerActions, clipboardWriteText, clipboardWriteHTML, getAchvKey, findTextByCode } from './utils.js';
 import { HS_SUBTAB_ORDER, HS_SUBTAB_LABELS, NON_SUBJECT_TYPES, ALL_ITEMS, LP_SEM_DEFAULTS, HOME_CARD_META, NAV, PLAN_TOOLS, AI_TOOLS } from './state.js';
 import { renderSimulator } from './simulator.js';
 import { renderChasi } from './chasi.js';
 import { renderEvalPlan, evalSubjects, evalHideSummary, evalShowSummary, evalPlanSubtab, evalState, setEvalPlanSubtab } from './evalplan.js';
 import { renderLessonPlan } from './lessonplan.js';
-import { renderRubric } from './rubric.js';
+import { renderRubric, rubricOpenModal } from './rubric.js';
 import { renderRegExam } from './regexam.js';
 import { renderCodeVar } from './codevar.js';
 import { renderGradeCalc } from './gradecalc.js';
-import { renderAiIdea } from './aiidea.js';
+import { renderAiIdea, prepareIdea } from './aiidea.js';
 import { renderTextbook, saveTextbookView, restoreTextbookView, textbookScroll } from './textbook.js';
 import { renderAppStore } from './appstore.js';
-import { renderFav, renderSWRec } from './resources.js';
+import { renderFav, renderSWRec, relatedFor, relatedHtml } from './resources.js';
 import { dacInit, renderDsAiCompare, renderSubjectGuide, renderCompare, renderOverview } from './overview.js';
 import { openAchvModal, closeAchvModal, achvCopyAll, achvCopyStd, openSemesterAchvPicker } from './achv.js';
 import { renderAffective } from './affective.js';
@@ -388,6 +388,7 @@ window.addEventListener('popstate', () => {
 });
 
 function goHome() {
+  clearTimeout(_searchTimer);
   homeMode = true;
   query = ''; domainFilter = null; collapsed.clear();
   document.getElementById('searchInput').value = '';
@@ -398,6 +399,7 @@ function goHome() {
 }
 
 function onHomeSearch(val) {
+  clearTimeout(_searchTimer);
   searchScope = 'all';
   query = val.trim();
   if (!query) return;
@@ -429,11 +431,12 @@ function goToSimulator() {
 }
 
 function selectSubject(i) {
+  clearTimeout(_searchTimer);
+  const keep = !homeMode && HS_SUBTAB_ORDER.includes(curIdx) && HS_SUBTAB_ORDER.includes(i);
   searchScope = 'subject';
   homeMode = false;
-  curIdx = i; query = ''; domainFilter = null; collapsed.clear();
-  document.getElementById('searchInput').value = '';
-  document.getElementById('searchClear').classList.remove('on');
+  curIdx = i; query = keep ? document.getElementById('searchInput').value.trim() : ''; domainFilter = null; collapsed.clear();
+  syncSearchInput();
   try { localStorage.setItem('jungle_last_used', SUBJECTS[i].id); } catch(e) {}
   announce(SUBJECTS[i].name);
   pushHash();
@@ -478,6 +481,7 @@ _searchInp.addEventListener('input', e => {
 });
 
 function clearSearch() {
+  clearTimeout(_searchTimer);
   query = ''; domainFilter = null;
   document.getElementById('searchInput').value = '';
   document.getElementById('searchClear').classList.remove('on');
@@ -510,8 +514,10 @@ const SEARCH_SYNONYMS = {
   '파이썬': ['프로그래밍', '자료형', '함수'],
   'python': ['프로그래밍', '자료형'],
   '코딩': ['알고리즘', '프로그래밍'],
-  'ai': ['인공지능', '기계학습'],
-  '머신러닝': ['기계학습', '인공지능'],
+  'ai': ['인공지능'],
+  '인공지능': ['기계학습', '딥러닝'],
+  '기계학습': ['인공지능', '딥러닝'],
+  '머신러닝': ['기계학습'],
   '딥러닝': ['인공지능', '기계학습'],
   '엑셀': ['데이터', '시각화'],
   '스프레드시트': ['데이터', '시각화'],
@@ -526,7 +532,7 @@ const SEARCH_SYNONYMS = {
 function suggestTerms(q) {
   const key = q.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
   const cand = new Set();
-  Object.entries(SEARCH_SYNONYMS).forEach(([k, vs]) => { if (key === k || (key.length >= 2 && key.includes(k))) vs.forEach(v => cand.add(v)); });
+  Object.entries(SEARCH_SYNONYMS).forEach(([k, vs]) => { if (key === k) vs.forEach(v => cand.add(v)); });
   const items = SUBJECTS.flatMap(s => (s.domains || []).flatMap(d => d.items));
   return [...cand].filter(t => t !== q && items.some(it => matchesStandard(it, t))).slice(0, 4);
 }
@@ -550,12 +556,18 @@ function noResHtml(q, { retry = false } = {}) {
 // --- Shared markup: domain section + standard card (render / renderGlobalSearch 공용) ---
 function stdCardHtml(subj, it, collectedSet) {
   const isCol = collectedSet.has(it.code);
+  const term = it.relatedTerm || query;
+  const expand = query && matchesStandard({ code: it.code, text: '' }, query) && /[가-힣]\s*\d{2}\s*[-‐‑‒–—−]?\s*\d{2}\s*\]?$/.test(query.normalize('NFKC'));
   return `<div class="std-card">
     <input type="checkbox" class="card-chk" aria-label="${esc(it.code)} 성취기준 담기" data-code="${esc(it.code)}" data-text="${esc(it.text)}" data-sid="${subj.id}"
       ${isCol?'checked':''} data-onchange="app:check" style="accent-color:${subj.accent}">
     <div class="card-body">
-      <span class="code-badge" style="background:${subj.aLight};color:${subj.accent}">${highlightStandard(it.code,query)}</span>
-      <div class="std-text">${highlightStandard(it.text,query)}</div>
+      <span class="code-badge" style="background:${subj.aLight};color:${subj.accent}">${highlightStandard(it.code,term)}</span>
+      <div class="std-text">${highlightStandard(it.text,term)}</div>
+      <details class="std-study"${expand ? ' open' : ''}>
+        <summary data-onclick="app:study" data-code="${esc(it.code)}">관련 기준·수업 자료</summary>
+        ${expand ? relatedHtml(it.code) : ''}
+      </details>
     </div>
     <div class="card-btns">
       <button class="cbtn sm" aria-label="성취기준 코드만 복사" data-code="${esc(it.code)}" data-text="" data-mode="code"
@@ -568,7 +580,8 @@ function stdCardHtml(subj, it, collectedSet) {
 
 function domainSectionHtml(subj, d, collectedSet) {
   const key = subj.id + '||' + d.name;
-  const col = collapsed.has(key);
+  const viewKey = d.related ? 'related||' + key : key;
+  const col = collapsed.has(viewKey);
   const achvKey = getAchvKey(subj.id, d.name);
   // 3번째 인자 = 모달 제목용 표시 라벨. achvKey는 '_고'/'_cs'가 붙어 제목에 쓰면 단원명과 어긋난다.
   const achvArgs = esc(JSON.stringify([achvKey, subj.accent, subj.name + ' · ' + d.name]));
@@ -577,7 +590,7 @@ function domainSectionHtml(subj, d, collectedSet) {
     : '';
   // 단원 단위 성취기준 해설: 해설이 있는 성취기준만 모아 헤더의 개수 옆 토글로 펼친다.
   const explItems = (typeof ACHV_EXPL !== 'undefined') ? d.items.filter(it => ACHV_EXPL[it.code]) : [];
-  const explId = 'dexpl_' + cid(key);
+  const explId = 'dexpl_' + cid(viewKey);
   const explBtn = explItems.length
     ? `<button type="button" class="domain-expl-btn" aria-expanded="false" aria-controls="${explId}" data-onclick="app:toggleDomainExpl" data-args="${esc(JSON.stringify([explId]))}">📖 해설 ${explItems.length}</button>`
     : '';
@@ -586,7 +599,7 @@ function domainSectionHtml(subj, d, collectedSet) {
     : '';
   // 내용 체계(핵심 아이디어 + 범주별 내용 요소): 교육과정 문서의 영역별 표를 헤더 토글로 펼친다. 데이터 없는 과목은 버튼 없음.
   const cs = (typeof CONTENT_SYS !== 'undefined') ? CONTENT_SYS[key] : null;
-  const csId = 'dcs_' + cid(key);
+  const csId = 'dcs_' + cid(viewKey);
   const csBtn = cs
     ? `<button type="button" class="domain-expl-btn" aria-expanded="false" aria-controls="${csId}" data-onclick="app:toggleDomainExpl" data-args="${esc(JSON.stringify([csId]))}">내용 체계</button>`
     : '';
@@ -600,10 +613,10 @@ function domainSectionHtml(subj, d, collectedSet) {
         </dl>
       </div>`
     : '';
-  return `<div class="domain-section${col?' collapsed':''}" id="d_${cid(key)}">
-    <div class="domain-header" data-key="${esc(key)}" data-onclick="app:toggleDomain">
+  return `<div class="domain-section${col?' collapsed':''}" id="d_${cid(viewKey)}">
+    <div class="domain-header" data-key="${esc(viewKey)}" data-onclick="app:toggleDomain">
       <div class="domain-left">
-        <button type="button" class="domain-toggle" data-key="${esc(key)}" data-onclick="app:toggleDomain" aria-expanded="${col?'false':'true'}" aria-controls="d_body_${cid(key)}">
+        <button type="button" class="domain-toggle" data-key="${esc(viewKey)}" data-onclick="app:toggleDomain" aria-expanded="${col?'false':'true'}" aria-controls="d_body_${cid(viewKey)}">
           <span class="domain-dot" style="background:${subj.accent}"></span>
           <span class="domain-name">${esc(d.name)}</span>
           <span class="domain-cnt">${d.items.length}개</span>
@@ -612,10 +625,10 @@ function domainSectionHtml(subj, d, collectedSet) {
         ${explBtn}
       </div>
       ${achvBtn}
-      <button type="button" class="domain-copy-btn" data-onclick="app:copyDomain" data-args="${esc(JSON.stringify(['d_' + cid(key)]))}">${query ? '검색된 성취기준 복사' : '성취기준 모두 복사'}</button>
+      <button type="button" class="domain-copy-btn" data-onclick="app:copyDomain" data-args="${esc(JSON.stringify(['d_' + cid(viewKey)]))}">${query ? '검색된 성취기준 복사' : '성취기준 모두 복사'}</button>
     </div>
     ${csBox}
-    <div class="domain-body" id="d_body_${cid(key)}">${d.items.map(it => stdCardHtml(subj, it, collectedSet)).join('')}</div>
+    <div class="domain-body" id="d_body_${cid(viewKey)}">${d.items.map(it => stdCardHtml(subj, it, collectedSet)).join('')}</div>
     ${explBox}
   </div>`;
 }
@@ -625,35 +638,50 @@ function searchScopeHtml() {
 }
 
 // --- Global search ---
+function searchResults(subjects, q) {
+  const terms = suggestTerms(q);
+  const used = new Set();
+  const results = [];
+  let exact = 0, related = 0;
+  for (const subj of subjects) {
+    const direct = [], extra = [];
+    for (const d of subj.domains) {
+      const hits = [], others = [];
+      for (const it of d.items) {
+        if (matchesStandard(it, q)) { hits.push(it); exact++; continue; }
+        const term = terms.find(t => matchesStandard(it, t));
+        if (term) { others.push({ ...it, relatedTerm:term }); used.add(term); related++; }
+      }
+      if (hits.length) direct.push({name:d.name, items:hits});
+      if (others.length) extra.push({name:d.name, items:others, related:true});
+    }
+    if (direct.length) results.push({subj, domains:direct});
+    if (extra.length) results.push({subj, domains:extra, related:true});
+  }
+  return { results, exact, related, terms:[...used] };
+}
 function renderGlobalSearch() {
   document.getElementById('domainFilter').innerHTML = '';
-  const q = query.toLowerCase();
   const collectedSet = new Set(collected.map(c => c.code));
-  const results = [];
-  let totalVis = 0;
-  SUBJECTS.filter(s => !['overview','simulator','evalplan'].includes(s.type) && (searchScope === 'all' || s.id === S().id)).forEach(subj => {
-    const matchedDomains = [];
-    subj.domains.forEach(d => {
-      const items = d.items.filter(it => matchesStandard(it, query));
-      if (items.length) { matchedDomains.push({name: d.name, items}); totalVis += items.length; }
-    });
-    if (matchedDomains.length) results.push({subj, domains: matchedDomains});
-  });
   const scopeAll = searchScope === 'all';
+  const { results, exact, related, terms } = searchResults(scopeAll ? HS_SUBTAB_ORDER.map(i => SUBJECTS[i]) : [S()], query);
   let html = searchScopeHtml() + `<div class="subject-meta">
-    <span class="search-scope-banner${scopeAll ? ' all' : ''}" role="status">${scopeAll ? '<strong>전체 과목</strong>' : esc(S().name)}에서 검색 중 &mdash; <strong>${totalVis}개</strong> 성취기준${scopeAll ? ' · 위 과목 탭과 관계없이 7과목을 모두 찾습니다' : ''}</span>
+    <span class="search-scope-banner${scopeAll ? ' all' : ''}" role="status">${scopeAll ? '전체 7과목' : esc(S().name)} · 원문 일치 <strong>${exact}개</strong>${related ? ` · <a href="#relatedResults" data-onclick="app:jumpRelated">관련어 ${related}개</a>` : ''}</span>
   </div>`;
   if (!results.length) {
     html += noResHtml(query, { retry: searchScope !== 'all' });
   } else {
-    results.forEach(({subj, domains}) => {
-      html += `<div style="display:flex;align-items:center;gap:8px;margin:16px 0 8px;padding-bottom:6px;border-bottom:2px solid ${subj.aLight}">
-        <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${subj.accent};flex-shrink:0"></span>
-        <span style="font-size:14px;font-weight:700;color:${subj.accent}">${esc(subj.name)}</span>
-        <span style="font-size:12px;color:var(--g400)">${esc(subj.level)}</span>
-      </div>`;
-      domains.forEach(d => { html += domainSectionHtml(subj, d, collectedSet); });
-    });
+    for (const group of [false, true]) {
+      if (group && related) html += `<h3 id="relatedResults" tabindex="-1" class="related-heading">관련어 결과 <span>${esc(terms.join(' · '))}</span></h3>`;
+      results.filter(r => !!r.related === group).forEach(({subj, domains}) => {
+        html += `<div style="display:flex;align-items:center;gap:8px;margin:16px 0 8px;padding-bottom:6px;border-bottom:2px solid ${subj.aLight}">
+          <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${subj.accent};flex-shrink:0"></span>
+          <span style="font-size:14px;font-weight:700;color:${subj.accent}">${esc(subj.name)}</span>
+          <span style="font-size:13px;color:var(--g600)">${esc(subj.level)}</span>
+        </div>`;
+        domains.forEach(d => { html += domainSectionHtml(subj, d, collectedSet); });
+      });
+    }
   }
   document.getElementById('main').innerHTML = html;
 }
@@ -871,11 +899,83 @@ function lpSelectSubtab(key) {
 function openSuggest() {
   window.open('https://naver.me/50BcPxbO', '_blank', 'noopener,noreferrer');
 }
+function goPlan(key) {
+  clearTimeout(_searchTimer);
+  homeMode = false;
+  curIdx = SUBJECTS.findIndex(s => s.id === 'evalplan');
+  query = ''; domainFilter = null;
+  syncSearchInput();
+  lpSelectSubtab(key);
+  updateSearchVisibility();
+  closeMobileNav();
+}
+function goAi(key) {
+  clearTimeout(_searchTimer);
+  homeMode = false;
+  curIdx = SUBJECTS.findIndex(s => s.id === 'aitools');
+  query = ''; domainFilter = null;
+  syncSearchInput();
+  aiSubtab = key === 'idea' ? 'idea' : 'codevar';
+  pushHash(); renderTabs(); updateSearchVisibility(); renderWithFade();
+}
+async function startWithStandards(tool, items) {
+  if (!items.length) return;
+  const subjectId = items[0].sid;
+  if (tool === 'idea') {
+    if (document.getElementById('aiideaTopic')?.value.trim() &&
+        !await uiConfirm('입력한 수업 주제를 선택한 성취기준으로 바꿀까요?', {okLabel:'바꾸기'})) return;
+    closePanel();
+    goAi('idea');
+    prepareIdea(items);
+    return;
+  }
+  closePanel();
+  planCtx.set({subjectId});
+  goPlan(tool);
+  if (tool === 'rubric') {
+    document.querySelector('[data-onclick="rubric:openModal"]')?.focus({preventScroll:true});
+    rubricOpenModal(items.map(it => it.code));
+  } else {
+    const btn = document.querySelector('[data-onclick="lp:generateCollected"],[data-onclick="lp:fillCollected"]');
+    btn?.focus({preventScroll:true});
+    btn?.scrollIntoView({block:'center'});
+  }
+}
 // 크로스 모듈 참조 (overview.js의 비교 토글 액션이 순환 import 회피를 위해 window 경유) — 유지
 window.compareSelectSubtab = compareSelectSubtab;
 
 // ── 이벤트 위임 등록 (동적 템플릿 인라인 핸들러 대체) ──
 registerActions('click', {
+  'app:jumpRelated': (el, e) => {
+    e.preventDefault();
+    const heading = document.getElementById('relatedResults');
+    heading?.focus({preventScroll:true});
+    heading?.scrollIntoView({block:'start'});
+  },
+  'app:study': el => {
+    if (!el.nextElementSibling) el.insertAdjacentHTML('afterend', relatedHtml(el.dataset.code));
+  },
+  'app:relatedStd': el => {
+    const item = relatedFor(el.dataset.code)?.item;
+    if (!item) return;
+    clearTimeout(_searchTimer);
+    curIdx = SUBJECTS.findIndex(s => s.id === item.sid);
+    query = item.code; searchScope = 'subject'; domainFilter = null; collapsed.clear();
+    syncSearchInput(); pushHash(); renderTabs(); renderWithFade();
+    document.querySelector('.std-study summary')?.focus({preventScroll:true});
+  },
+  'app:stdIdea': el => {
+    const item = relatedFor(el.dataset.code)?.item;
+    if (item) startWithStandards('idea', [item]);
+  },
+  'app:collectedTool': el => {
+    const {sid, tool} = el.dataset;
+    const subject = SUBJECTS.find(s => s.id === sid);
+    const valid = new Map(subject?.domains.flatMap(d => d.items.map(it => [it.code, it])) || []);
+    const items = collected.filter(c => c.sid === sid && valid.has(c.code)).map(c => ({...valid.get(c.code), sid}));
+    if (items.length) startWithStandards(tool, items);
+    else uiToast('이 과목의 성취기준을 다시 담아 주세요.', {isErr:true});
+  },
   'app:searchScope': function(el) { searchScope = el.dataset.scope === 'all' ? 'all' : 'subject'; render(); pushHash(); document.querySelector('.std-search-scope [data-scope="' + searchScope + '"]')?.focus(); },
   'app:domainFilter':   function(el, e, name) { setDomainFilter(name); },
   'app:subject':        function(el, e, idx) { selectSubject(idx); },
@@ -887,8 +987,8 @@ registerActions('click', {
   'app:ovSubtabSel':    function(el, e, key) { overviewSelectSubtab(key); },
   'app:ovSubtab':       function(el, e, key) { goToOverviewSubtab(key); },
   'app:epSubtab':       function(el, e, key) { lpSelectSubtab(key); },
-  'app:epSubtabNav':    function(el, e, key) { const i = SUBJECTS.findIndex(s => s.id === 'evalplan'); if (homeMode || curIdx !== i) { homeMode = false; curIdx = i; query = ''; domainFilter = null; } lpSelectSubtab(key); updateSearchVisibility(); closeMobileNav(); },
-  'app:aiGo':           function(el, e, key) { homeMode = false; curIdx = SUBJECTS.findIndex(s => s.id === 'aitools'); query = ''; domainFilter = null; aiSubtab = key === 'idea' ? 'idea' : 'codevar'; pushHash(); renderTabs(); updateSearchVisibility(); renderWithFade(); },
+  'app:epSubtabNav':    function(el, e, key) { goPlan(key); },
+  'app:aiGo':           function(el, e, key) { goAi(key); },
   'app:aiSubtab':       function(el, e, key) { aiSubtab = key === 'idea' ? 'idea' : 'codevar'; pushHash(); renderTabs(); renderWithFade(); },
   'app:copy':           function(el) { doCopy(el); },
   'app:toggleDomain':   function(el) { toggleDomain(el.dataset.key); },
@@ -929,9 +1029,7 @@ function bindStaticHandlers() {
   on('themeToggle', 'click', () => toggleDarkMode());
   on('searchClear', 'click', () => clearSearch());
   on('fab', 'click', () => togglePanel());
-  on('panelHeader', 'click', () => togglePanel());
-  on('panelHeader', 'keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePanel(); } });
-  on('panelActions', 'click', e => e.stopPropagation());
+  on('panelHeader', 'click', e => { if (!e.target.closest('button')) togglePanel(); });
   on('clearCollectBtn', 'click', () => clearCollect());
   on('copyAllBtn', 'click', () => copyAll());
   on('downloadCollectedBtn', 'click', () => downloadCollected());
@@ -978,6 +1076,6 @@ renderTabs();
 updateSearchVisibility();
 render();
 updatePanel();
-export const __stdTest = { stdCardHtml, domainSectionHtml };
+export const __stdTest = { stdCardHtml, domainSectionHtml, searchResults };
 // 정적 셸 동기화·불변식용(홈 모드 기준 상단 메뉴 마크업)
 export const __navTest = { desktopTabsHtml };
