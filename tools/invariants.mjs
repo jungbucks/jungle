@@ -10,7 +10,7 @@
 // ============================================================
 import { pathToFileURL } from 'node:url';
 import { renderAll, checkCounts } from './render.mjs';
-import { locate, normalize } from './shell.mjs';
+import { locate, normalize, stylesheetHref } from './shell.mjs';
 
 const 제목 = s => (s.html.match(/id="achvModalTitle"[^>]*>([^<]*)</) || [, ''])[1];
 
@@ -91,6 +91,16 @@ export const RULES = [
     가짜: { html: '<div class="tabs" id="tabs" role="navigation"><button>교과서</button></div><div class="main" id="main"><div class="home-nav"><div>옛 순서</div></div></div>', meta: { rendered: { tabs: '<button>교육과정</button>', home: '<div class="home-nav"><div>새 순서</div></div>' } } },
   },
   {
+    id: 'shell-stylesheet-version',
+    왜: '새 HTML이 이전 방문의 CSS를 읽으면 바로가기가 그림 위로 올라가고 아이콘이 검게 뭉친다. CACHE를 올린 뒤 node tools/shell.mjs를 실행한다.',
+    대상: 'homeShell',
+    검사: s => {
+      const link = [...s.html.matchAll(/<link\b([^>]*)>/gi)].find(m => attribute(m[1], 'rel') === 'stylesheet');
+      return link && attribute(link[1], 'href') === stylesheetHref() ? null : '스타일시트 주소가 SW 버전과 다르다';
+    },
+    가짜: { html: '<link rel="stylesheet" href="assets/style.css">', meta: {} },
+  },
+  {
     id: 'shell-icon-geometry',
     왜: '정적 셸과 스타일시트의 캐시가 엇갈릴 때 아이콘이 크게 뜨거나, 공용 도형이 빠져 빈 버튼으로 보이지 않아야 한다.',
     대상: 'homeShell',
@@ -98,6 +108,7 @@ export const RULES = [
       for (const [, attrs] of s.html.matchAll(/<svg\b([^>]*)>/g)) {
         if (!attribute(attrs, 'class').split(/\s+/).includes('ki')) continue;
         if (attribute(attrs, 'aria-hidden') !== 'true') return '장식 SVG가 접근성 트리에 노출된다';
+        if (attribute(attrs, 'fill') !== 'none' || attribute(attrs, 'stroke') !== 'currentColor') return '스타일시트 없이 선 아이콘을 그릴 수 없다';
         if (['width','height'].some(k => !(+attribute(attrs, k) > 0 && +attribute(attrs, k) <= 24))) return '아이콘 기본 크기가 없거나 너무 크다';
       }
       for (const [, id] of s.html.matchAll(/<use\b[^>]*href="#(ki-[\w-]+)"/g)) {
@@ -105,7 +116,7 @@ export const RULES = [
       }
       return null;
     },
-    가짜: { html: '<svg class="ki" width="18" height="18" aria-hidden="true"><use href="#ki-missing"/></svg>', meta: {} },
+    가짜: { html: '<svg class="ki" width="18" height="18" fill="none" stroke="currentColor" aria-hidden="true"><use href="#ki-missing"/></svg>', meta: {} },
   },
   {
     id: 'theme-decided-before-paint',

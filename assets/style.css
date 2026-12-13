@@ -2165,7 +2165,7 @@ body:has(.home-guide-modal[open]){overflow:hidden}
 
 /* 검색에서 학기 업무로 */
 .home-quick{display:none}
-.home-cover:has(.home-mode) .home-quick{display:grid;grid-column:1;grid-row:3;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.home-cover:has(.home-mode) .home-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
 .home-quick button,.collect-tools button,.study-tools :is(a,button){display:inline-flex;justify-content:center;align-items:center;gap:6px;min-height:44px;border:1px solid var(--brand-line);border-radius:8px;background:var(--surface);font:inherit;font-size:14px;font-weight:600;color:var(--brand-dark);cursor:pointer;text-decoration:none;word-break:keep-all}
 .home-quick button{padding-inline:4px}
 .home-quick button:hover,.collect-tools button:hover,.study-tools :is(a,button):hover{background:var(--brand-soft);border-color:var(--brand)}
@@ -2220,6 +2220,7 @@ body:has(.home-guide-modal[open]){overflow:hidden}
 }
 
 /* Kubai Line Duo — 보조색도 버튼 글자색을 따라간다. SVG가 클릭 대상이 되지 않도록 한다. */
+/* 기존 탭에서 v99 렌더러가 만든 아이콘도 선으로 보이도록 기본 속성을 유지한다. */
 .ki{width:18px;height:18px;flex:none;vertical-align:middle;pointer-events:none;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .ki-soft{opacity:.68}
 .home-quick .ki{width:21px;height:21px}

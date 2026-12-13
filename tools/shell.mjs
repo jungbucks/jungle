@@ -11,6 +11,13 @@ import { dirname, join } from 'node:path';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const INDEX = join(root, 'index.html');
 
+// 구 서비스 워커가 설치된 브라우저도 새 HTML과 같은 버전의 CSS를 요청해야 한다.
+export function stylesheetHref() {
+  const version = readFileSync(join(root, 'sw.js'), 'utf8').match(/const CACHE\s*=\s*'(jungle-v\d+)'/);
+  if (!version) throw Error('sw.js의 CACHE 버전을 찾지 못했다');
+  return 'assets/style.css?v=' + version[1];
+}
+
 // 비교용: 태그 사이 공백·연속 공백을 무시한다
 export const normalize = s => s.replace(/>\s+</g, '><').replace(/\s+/g, ' ').trim();
 
@@ -48,9 +55,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   ensureGlobals();
   const r = await rendered();
   let html = readFileSync(INDEX, 'utf8');
+  const original = html;
+  html = html.replace(/href="assets\/style\.css(?:\?[^"]*)?"/, `href="${stylesheetHref()}"`);
   const loc = locate(html);
   const cur = { tabs: html.slice(...loc.tabs), home: html.slice(...loc.home) };
-  const same = normalize(cur.tabs) === normalize(r.tabs) && normalize(cur.home) === normalize(r.home);
+  const same = original === html && normalize(cur.tabs) === normalize(r.tabs) && normalize(cur.home) === normalize(r.home);
   if (process.argv.includes('--check')) {
     console.log(same ? '정적 셸 = 렌더러 출력' : '정적 셸이 렌더러 출력과 다르다 — node tools/shell.mjs 로 다시 생성');
     process.exit(same ? 0 : 1);
@@ -60,6 +69,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   html = html.slice(0, loc.home[0]) + r.home + html.slice(loc.home[1]);
   html = html.slice(0, loc.tabs[0]) + r.tabs.replace(/\s*\n\s*/g, ' ') + html.slice(loc.tabs[1]);
   writeFileSync(INDEX, html);
-  console.log('index.html 정적 셸을 렌더러 출력으로 다시 썼다');
+  console.log('index.html 정적 셸과 스타일시트 버전을 동기화했다');
   process.exit(0);
 }

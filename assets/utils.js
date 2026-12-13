@@ -9,7 +9,7 @@ export function kubaiIcon(name) {
   const shape = name === 'file-down'
     ? '<use href="#ki-file"/><use class="ki-soft ki-arrow" href="#ki-arrow"/>'
     : `<use href="#ki-${esc(name)}"/>`;
-  return `<svg class="ki" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">${shape}</svg>`;
+  return `<svg class="ki" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shape}</svg>`;
 }
 
 // CSV/TSV의 사용자 텍스트: 셀 경계를 제거하고 수식 시작 문자는 텍스트로 표시한다.

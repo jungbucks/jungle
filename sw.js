@@ -1,4 +1,4 @@
-const CACHE = 'jungle-v99';
+const CACHE = 'jungle-v100';
 
 const ASSETS = [
   './',
@@ -57,7 +57,8 @@ self.addEventListener('install', e => {
     const cache = await caches.open(CACHE);
     const results = await Promise.allSettled(
       // cache:'reload' → HTTP 캐시 무시하고 서버에서 새로 받음
-      ASSETS.map(url => cache.add(new Request(url, { cache: 'reload' })))
+      // 정적 셸과 동일한 주소로 CSS를 보관한다. 구 SW도 새 주소에는 이전 스타일을 반환할 수 없다.
+      ASSETS.map(url => cache.add(new Request(url.endsWith('.css') ? url + '?v=' + CACHE : url, { cache: 'reload' })))
     );
     results.forEach((r, i) => {
       if (r.status === 'rejected') console.warn('[SW] 프리캐시 실패(무시하고 진행):', ASSETS[i]);
@@ -70,7 +71,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => /^jungle-v\d+$/.test(k) && k !== CACHE).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -83,43 +84,26 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // 외부(CDN 폰트 등)는 통과
 
-  // HTML 내비게이션 → network-first (항상 최신 앱 셸, 오프라인 시 캐시)
-  if (req.mode === 'navigate') {
+  // HTML과 모듈은 함께 재검증한다. 새 HTML에 구버전 JS가 섞이면 버튼 동작이 달라진다.
+  if (req.mode === 'navigate' || /\.(?:js|mjs)$/.test(url.pathname)) {
     e.respondWith(networkFirst(req));
     return;
   }
 
-  // JS/CSS → stale-while-revalidate (즉시 캐시 응답 + 백그라운드 갱신)
-  //   → 버전업 없이도 다음 방문에 자동으로 최신화 (stale 문제 해소)
-  if (/\.(?:js|mjs|css)$/.test(url.pathname)) {
-    e.respondWith(staleWhileRevalidate(req));
-    return;
-  }
-
-  // 이미지 등 정적 자원 → cache-first
+  // 버전별 CSS·이미지·폰트는 주소가 같은 경우에만 캐시를 쓴다.
   e.respondWith(cacheFirst(req));
 });
 
 async function networkFirst(req) {
   const cache = await caches.open(CACHE);
   try {
-    const res = await fetch(req);
+    const res = await fetch(req, { cache: 'no-cache' });
     if (res && res.status === 200) cache.put(req, res.clone());
     return res;
   } catch (err) {
     const cached = await cache.match(req);
-    return cached || (await cache.match('./')) || Response.error();
+    return cached || (req.mode === 'navigate' && await cache.match('./')) || Response.error();
   }
-}
-
-async function staleWhileRevalidate(req) {
-  const cache = await caches.open(CACHE);
-  const cached = await cache.match(req);
-  const network = fetch(req).then(res => {
-    if (res && res.status === 200) cache.put(req, res.clone());
-    return res;
-  }).catch(() => cached);
-  return cached || network;
 }
 
 async function cacheFirst(req) {
