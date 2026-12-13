@@ -1,4 +1,4 @@
-import { esc, trapFocus, releaseFocus, registerActions, clipboardWriteHTML, uiToast, getAchvKey } from './utils.js';
+import { kubaiIcon, showCopied, esc, trapFocus, releaseFocus, registerActions, clipboardWriteHTML, uiToast, getAchvKey } from './utils.js';
 import { openStdPicker } from './stdpicker.js';
 
 // ── 학기 단위 성취수준 세션 상태 (localStorage 미사용 — 새로고침하면 초기화) ──
@@ -62,7 +62,7 @@ function openAchvModal(domainName, accent, label) {
   overlay.innerHTML = `
     <div class="achv-modal" role="dialog" aria-modal="true" aria-labelledby="achvModalTitle">
       <div class="achv-modal-hd">
-        <span class="achv-modal-title" id="achvModalTitle" style="color:${accent}">📊 ${esc(label || domainName)} — ABCDE 성취수준</span>
+        <div class="achv-modal-title" style="color:${accent}">${kubaiIcon('chart-column-stacked')} <span id="achvModalTitle">${esc(label || domainName)} — ABCDE 성취수준</span></div>
         <button class="cmp-close-btn" data-onclick="achv:close" aria-label="닫기">✕</button>
       </div>
       <div style="font-size:12px;color:var(--g500);padding:8px 12px;background:var(--g50);border-radius:7px;margin-bottom:14px;line-height:1.6">
@@ -72,7 +72,6 @@ function openAchvModal(domainName, accent, label) {
       <div class="achv-modal-ft">
         <button class="achv-copy-all pri" id="achvCopyAllBtn" data-onclick="achv:copyAll" data-args="${esc(JSON.stringify([domainName]))}">전체 복사</button>
         <button class="achv-copy-all sec" data-onclick="achv:close">닫기</button>
-        <span id="achvCopyMsg" style="font-size:12px;color:var(--ok);display:none">✓ 복사됨</span>
       </div>
     </div>`;
   overlay.style.display = '';
@@ -107,13 +106,7 @@ function achvCopyAll(domainName) {
   });
   achvClipWrite(achvBuildHtml(rows), achvBuildPlain(rows), () => {
     const btn = document.getElementById('achvCopyAllBtn');
-    const msg = document.getElementById('achvCopyMsg');
-    if (btn) btn.textContent = '✓ 복사됨';
-    if (msg) msg.style.display = 'inline';
-    setTimeout(() => {
-      if (btn) btn.textContent = '전체 복사';
-      if (msg) msg.style.display = 'none';
-    }, 1800);
+    if (btn) showCopied(btn);
   });
 }
 
@@ -122,9 +115,7 @@ function achvCopyStd(btn, domainName, idx) {
   if (!std) return;
   const rows = ['A','B','C','D','E'].map(g => ({g, txt: std.levels[g]||''}));
   achvClipWrite(achvBuildHtml(rows), achvBuildPlain(rows), () => {
-    btn.textContent = '✓';
-    btn.classList.add('ok');
-    setTimeout(() => { btn.textContent = '복사'; btn.classList.remove('ok'); }, 1500);
+    showCopied(btn);
   });
 }
 
@@ -226,7 +217,7 @@ function openSemesterAchvModal(subjId, accent, codes) {
   overlay.innerHTML = `
     <div class="achv-modal" role="dialog" aria-modal="true" aria-labelledby="achvModalTitle">
       <div class="achv-modal-hd">
-        <span class="achv-modal-title" id="achvModalTitle" style="color:${accent}">📊 ${esc(subj.name)} — 학기 단위 성취수준</span>
+        <div class="achv-modal-title" style="color:${accent}">${kubaiIcon('chart-column-stacked')} <span id="achvModalTitle">${esc(subj.name)} — 학기 단위 성취수준</span></div>
         <button class="cmp-close-btn" data-onclick="achv:close" aria-label="닫기">✕</button>
       </div>
       <div class="achv-seg-bar" role="group" aria-label="문장 연결 방식">
@@ -238,7 +229,6 @@ function openSemesterAchvModal(subjId, accent, codes) {
         <button class="achv-copy-all pri" id="achvCopyAllBtn" data-onclick="achv:copyAllSem">전체 복사</button>
         <button class="achv-copy-all sec" data-onclick="achv:semRepick">↩ 성취기준 다시 고르기</button>
         <button class="achv-copy-all sec" data-onclick="achv:close">닫기</button>
-        <span id="achvCopyMsg" style="font-size:12px;color:var(--ok);display:none">✓ 복사됨</span>
       </div>
     </div>`;
   overlay.style.display = '';
@@ -251,13 +241,7 @@ function achvCopyAllSem() {
   const paras = buildLevelParagraphs(res.stds, _semMode);   // 보이는 모드 그대로 복사
   achvClipWrite(achvBuildSemesterHtml(paras), achvBuildSemesterPlain(paras), () => {
     const btn = document.getElementById('achvCopyAllBtn');
-    const msg = document.getElementById('achvCopyMsg');
-    if (btn) btn.textContent = '✓ 복사됨';
-    if (msg) msg.style.display = 'inline';
-    setTimeout(() => {
-      if (btn) btn.textContent = '전체 복사';
-      if (msg) msg.style.display = 'none';
-    }, 1800);
+    if (btn) showCopied(btn);
   });
 }
 

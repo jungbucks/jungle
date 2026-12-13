@@ -1,4 +1,4 @@
-import { esc, clipboardWriteText, loadState, saveState, registerActions, uiToast } from './utils.js';
+import { esc, clipboardWriteText, loadState, saveState, registerActions, uiToast, showCopied, downloadStandards } from './utils.js';
 
 // --- 담은 성취기준 (수집 패널) — app.js에서 분리 (2026-07-08 F2) ---
 // collected는 export let 라이브 바인딩: app.js 렌더가 최신 값을 읽는다. 재할당은 이 모듈 안에서만.
@@ -24,12 +24,18 @@ function saveCollected() {
 
 function onCheck(chk) {
   const { code, text, sid } = chk.dataset;
-  if (chk.checked) {
-    if (!collected.some(c => c.code === code)) { collected.push({ code, text, sid }); uiToast('성취기준을 담았습니다.', {duration:1400}); }
-  } else {
-    collected = collected.filter(c => c.code !== code);
-  }
+  if (!chk.checked) return removeItem(code);
+  if (collected.some(c => c.code === code)) return;
+  collected.push({ code, text, sid });
   saveCollected(); updatePanel();
+  uiToast('성취기준을 담았습니다.', {duration:1400});
+  // 새로 담을 때만 두 줄을 쓴다. 화면 전환·저장 목록 복구·선택 해제 시에는 정지한다.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.querySelectorAll('#fab .ki-line').forEach((line, i) => {
+      line.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
+        { duration: 170, delay: i * 80, easing: 'ease-out', fill: 'backwards' });
+    });
+  }
 }
 
 function removeItem(code) {
@@ -48,10 +54,8 @@ export function clearCollect() {
 export async function copyAll(items = collected, btn = document.getElementById('copyAllBtn')) {
   if (!items.length) return;
   const text = items.map(c => c.code + ' ' + c.text).join('\n');
-  const original = btn.textContent;
   if (!await clipboardWriteText(text)) { uiToast('복사하지 못했습니다. 다시 시도하거나 담은 항목을 파일로 저장하세요.', { isErr: true }); return; }
-  btn.textContent = '복사됨!';
-  setTimeout(() => btn.textContent = original, 1400);
+  showCopied(btn);
 }
 
 export function togglePanel() {
@@ -120,11 +124,7 @@ export function downloadCollected() {
     lines.push(`[${subj.name}]`);
     items.forEach(it => lines.push(`${it.code} ${it.text}`));
   });
-  const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = Object.assign(document.createElement('a'), { href: url, download: '담은_성취기준.txt' });
-  document.body.appendChild(a); a.click(); a.remove();
-  URL.revokeObjectURL(url);
+  downloadStandards(lines.join('\n'), '담은_성취기준.txt', document.getElementById('downloadCollectedBtn'));
 }
 
 // 패널 내부 삭제 버튼 (동적 항목 — 자체 위임. 모듈은 defer 실행이라 DOM 존재 보장)

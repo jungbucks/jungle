@@ -91,6 +91,23 @@ export const RULES = [
     가짜: { html: '<div class="tabs" id="tabs" role="navigation"><button>교과서</button></div><div class="main" id="main"><div class="home-nav"><div>옛 순서</div></div></div>', meta: { rendered: { tabs: '<button>교육과정</button>', home: '<div class="home-nav"><div>새 순서</div></div>' } } },
   },
   {
+    id: 'shell-icon-geometry',
+    왜: '정적 셸과 스타일시트의 캐시가 엇갈릴 때 아이콘이 크게 뜨거나, 공용 도형이 빠져 빈 버튼으로 보이지 않아야 한다.',
+    대상: 'homeShell',
+    검사: s => {
+      for (const [, attrs] of s.html.matchAll(/<svg\b([^>]*)>/g)) {
+        if (!attribute(attrs, 'class').split(/\s+/).includes('ki')) continue;
+        if (attribute(attrs, 'aria-hidden') !== 'true') return '장식 SVG가 접근성 트리에 노출된다';
+        if (['width','height'].some(k => !(+attribute(attrs, k) > 0 && +attribute(attrs, k) <= 24))) return '아이콘 기본 크기가 없거나 너무 크다';
+      }
+      for (const [, id] of s.html.matchAll(/<use\b[^>]*href="#(ki-[\w-]+)"/g)) {
+        if (!s.html.includes('id="' + id + '"')) return '공용 도형이 없다: ' + id;
+      }
+      return null;
+    },
+    가짜: { html: '<svg class="ki" width="18" height="18" aria-hidden="true"><use href="#ki-missing"/></svg>', meta: {} },
+  },
+  {
     id: 'theme-decided-before-paint',
     왜: '다크 테마는 첫 페인트 전에 정해야 한다. 모듈(app.js)에서 정하면 운영체제 다크 사용자에게 흰 화면이 번쩍인다. 토글 버튼도 헤더에 있어야 한다(2026-10 이전엔 toggleDarkMode를 부르는 곳이 없었다).',
     대상: 'homeShell',

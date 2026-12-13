@@ -1,4 +1,4 @@
-import { matchesStandard, highlightStandard, uiToast, uiConfirm, initScrollFades, particle } from './utils.js';
+import { kubaiIcon, showCopied, downloadStandards, matchesStandard, highlightStandard, uiToast, uiConfirm, initScrollFades, particle } from './utils.js';
 import { esc, safeUrl, hi, cid, announce, setAccent, resetAccent, initDelegation, registerActions, clipboardWriteText, clipboardWriteHTML, getAchvKey, findTextByCode } from './utils.js';
 import { HS_SUBTAB_ORDER, HS_SUBTAB_LABELS, NON_SUBJECT_TYPES, ALL_ITEMS, LP_SEM_DEFAULTS, HOME_CARD_META, NAV, PLAN_TOOLS, AI_TOOLS } from './state.js';
 import { renderSimulator } from './simulator.js';
@@ -141,7 +141,7 @@ function desktopTabsHtml() {
       style="${active?`color:${accent};border-bottom-color:${accent}`:''}" aria-current="${active ? 'page' : 'false'}">
       <span class="tab-inner">성취기준<span style="font-size:10px;line-height:1">▾</span></span></button>`;
   }).join('');  
-  const suggestBtn = `<button class="tab tab-suggest" data-onclick="app:suggest" aria-label="건의사항 남기기">💬 건의사항</button>`;
+  const suggestBtn = `<button class="tab tab-suggest" data-onclick="app:suggest" aria-label="건의사항 남기기"><span class="tab-inner">${kubaiIcon('message-circle')}건의사항</span></button>`;
   return desktopItems + suggestBtn;
 }
 
@@ -180,7 +180,7 @@ function renderTabs() {
       const active = isHS;
       const sty = active ? `color:${SUBJECTS[curIdx].accent};background:${SUBJECTS[curIdx].aLight};border-left-color:${SUBJECTS[curIdx].accent}` : '';
       return `<button class="nav-drawer-item${active?' active':''}" style="${sty}" aria-current="${active ? 'page' : 'false'}" data-onclick="app:hsGroupNav">성취기준 ▾</button>`;
-    }).join('') + `<button class="nav-drawer-item" data-onclick="app:suggest" style="margin-top:4px;border-top:1px solid var(--g100);color:var(--plan);font-weight:600">💬 건의사항</button>`
+    }).join('') + `<button class="nav-drawer-item" data-onclick="app:suggest" style="margin-top:4px;border-top:1px solid var(--g100);color:var(--plan);font-weight:600">${kubaiIcon('message-circle')}건의사항</button>`
       + `<button class="nav-drawer-item nav-theme" data-onclick="app:theme" aria-pressed="${isDark}">${isDark ? THEME_SUN_SVG : THEME_MOON_SVG}${isDark ? '라이트 모드로 바꾸기' : '다크 모드로 바꾸기'}</button>`;
   }
   
@@ -571,9 +571,9 @@ function stdCardHtml(subj, it, collectedSet) {
     </div>
     <div class="card-btns">
       <button class="cbtn sm" aria-label="성취기준 코드만 복사" data-code="${esc(it.code)}" data-text="" data-mode="code"
-        style="--accent:${subj.accent};--alight:${subj.aLight};--adark:${subj.aDark}" data-onclick="app:copy"><svg class="cbtn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6 3 12l5 6M16 6l5 6-5 6"/></svg><span class="cbtn-label">코드만</span></button>
+        style="--accent:${subj.accent};--alight:${subj.aLight};--adark:${subj.aDark}" data-onclick="app:copy">${kubaiIcon('code')}<span class="cbtn-label">코드만</span></button>
       <button class="cbtn" aria-label="성취기준 전체 복사" data-code="${esc(it.code)}" data-text="${esc(it.text)}" data-mode="full"
-        style="--accent:${subj.accent}" data-onclick="app:copy"><svg class="cbtn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span class="cbtn-label">복사</span></button>
+        style="--accent:${subj.accent}" data-onclick="app:copy">${kubaiIcon('copy')}<span class="cbtn-label">복사</span></button>
     </div>
   </div>`;
 }
@@ -592,7 +592,7 @@ function domainSectionHtml(subj, d, collectedSet) {
   const explItems = (typeof ACHV_EXPL !== 'undefined') ? d.items.filter(it => ACHV_EXPL[it.code]) : [];
   const explId = 'dexpl_' + cid(viewKey);
   const explBtn = explItems.length
-    ? `<button type="button" class="domain-expl-btn" aria-expanded="false" aria-controls="${explId}" data-onclick="app:toggleDomainExpl" data-args="${esc(JSON.stringify([explId]))}">📖 해설 ${explItems.length}</button>`
+    ? `<button type="button" class="domain-expl-btn" aria-expanded="false" aria-controls="${explId}" data-onclick="app:toggleDomainExpl" data-args="${esc(JSON.stringify([explId]))}">${kubaiIcon('book-open')}해설 ${explItems.length}</button>`
     : '';
   const explBox = explItems.length
     ? `<div class="domain-expl" id="${explId}" hidden>${explItems.map(it => `<div class="domain-expl-item"><span class="domain-expl-code" style="color:${subj.accent}">${esc(it.code)}</span><span class="domain-expl-tx">${esc(ACHV_EXPL[it.code])}</span></div>`).join('')}</div>`
@@ -787,8 +787,8 @@ function render() {
     <span class="level-badge" style="background:${s.aLight};color:${s.accent}">${s.level}</span>
     <span class="count-info">${(q||domainFilter)?`<strong>${totalVis}</strong> / ${totalAll}개 성취기준`:`총 <strong>${totalAll}</strong>개 성취기준`}</span>
     <span class="meta-actions">
-      ${hasAchv ? `<button class="dl-btn" data-onclick="app:semAchv" data-args="${esc(JSON.stringify([s.id, s.accent]))}">📊 학기 단위 성취수준</button>` : ''}
-      <button class="dl-btn" data-onclick="app:downloadTxt">⬇ 전체 저장 (.txt)</button>
+      ${hasAchv ? `<button class="dl-btn" data-onclick="app:semAchv" data-args="${esc(JSON.stringify([s.id, s.accent]))}">${kubaiIcon('chart-column-stacked')}학기 단위 성취수준</button>` : ''}
+      <button class="dl-btn" data-onclick="app:downloadTxt">${kubaiIcon('file-down')}전체 저장 (.txt)</button>
     </span>
   </div>`;
   if (!filtered.length) {
@@ -816,9 +816,7 @@ async function copyCs(key, el) {
   const p = csCopyPayload(key);
   if (!p) return;
   if (!await clipboardWriteHTML(p.html, p.plain)) { uiToast('복사하지 못했습니다. 다시 시도하거나 표를 직접 선택해 복사하세요.', { isErr: true }); return; }
-  const orig = el.textContent;
-  el.textContent = '복사됨!'; el.classList.add('ok');
-  setTimeout(() => { el.textContent = orig; el.classList.remove('ok'); }, 1400);
+  showCopied(el);
 }
 
 async function copyDomain(sectionId, el) {
@@ -828,9 +826,7 @@ async function copyDomain(sectionId, el) {
   if (!cards.length) return;
   const text = Array.from(cards).map(c => c.dataset.code + ' ' + c.dataset.text).join('\n');
   if (!await clipboardWriteText(text)) { uiToast('복사하지 못했습니다. 다시 시도하거나 텍스트를 직접 선택해 복사하세요.', { isErr: true }); return; }
-  const orig = el.textContent;
-  el.textContent = '복사됨!'; el.classList.add('ok');
-  setTimeout(() => { el.textContent = orig; el.classList.remove('ok'); }, 1400);
+  showCopied(el);
 }
 
 async function doCopy(btn) {
@@ -838,13 +834,7 @@ async function doCopy(btn) {
     ? btn.dataset.code    
     : btn.dataset.code + ' ' + btn.dataset.text;  
   if (!await clipboardWriteText(text)) { uiToast('복사하지 못했습니다. 다시 시도하거나 텍스트를 직접 선택해 복사하세요.', { isErr: true }); return; }
-  const orig = btn.innerHTML;
-  btn.textContent = '복사됨!'; btn.classList.add('ok'); announce('복사됨');
-  btn.style.background = 'var(--ok)'; btn.style.borderColor = 'var(--ok)'; btn.style.color = '#fff';
-  setTimeout(() => {
-    btn.innerHTML = orig; btn.classList.remove('ok');
-    btn.style.background = btn.style.borderColor = btn.style.color = '';  
-  }, 1400);
+  showCopied(btn);
 }
 
 // --- Collect: collect.js로 분리 (2026-07-08 F2) — collected는 라이브 바인딩 import ---
@@ -865,7 +855,7 @@ function compareSelectSubtab(key) {
 }
 
 // --- Download TXT ---
-function downloadTxt() {  
+function downloadTxt(btn) {
   const s = S();  
   const lines = [];  
   s.domains.forEach((d, i) => {    
@@ -873,14 +863,7 @@ function downloadTxt() {
     lines.push(`[${d.name}]`);    
     d.items.forEach(it => lines.push(`${it.code} ${it.text}`));  
   });  
-  const blob = new Blob([lines.join('\n')], {type: 'text/plain;charset=utf-8'});  
-  const url = URL.createObjectURL(blob);  
-  const a = Object.assign(document.createElement('a'), {    
-    href: url,    
-    download: `${s.name.replace(/\s/g,'_')}_성취기준.txt`  
-  });  
-  document.body.appendChild(a); a.click(); a.remove();  
-  URL.revokeObjectURL(url);
+  downloadStandards(lines.join('\n'), `${s.name.replace(/\s/g,'_')}_성취기준.txt`, btn);
 }
 
 
@@ -1003,7 +986,7 @@ registerActions('click', {
   'app:retryAll':       function() { searchScope = 'all'; render(); pushHash(); document.querySelector('.std-search-scope [data-scope="all"]')?.focus(); },
   'app:exampleSearch': function(el) { onHomeSearch(el.dataset.query); },
   'app:lucky':          function() { luckyJump(); },
-  'app:downloadTxt':    function() { downloadTxt(); },
+  'app:downloadTxt':    downloadTxt,
 });
 registerActions('keydown', {
   // role="tablist" 키보드 규약: 좌우 화살표로 서브탭 이동 (data-args는 무시)

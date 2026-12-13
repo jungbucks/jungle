@@ -214,8 +214,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .cbtn{padding:4px 10px;border:1px solid var(--g200);border-radius:8px;background:#fff;font-size:13px;font-weight:500;cursor:pointer;color:var(--g600);transition:all .15s;white-space:nowrap;display:inline-flex;align-items:center;min-height:36px}
 .cbtn:hover:not(.ok){background:var(--accent,var(--g400));border-color:var(--accent,var(--g400));color:#fff}
 .cbtn.sm{font-size:12px;padding:4px 9px;color:var(--adark,var(--g600));border-color:var(--alight,var(--g200));min-height:36px}
-.cbtn.ok{background:var(--ok)!important;color:#fff!important;border-color:var(--ok)!important}
-.cbtn-ico{display:none;width:16px;height:16px;flex-shrink:0}   /* 데스크톱: 숨김(라벨만). 모바일서만 노출 */
+.cbtn:not(.ok) .ki{display:none} /* 데스크톱은 라벨만, 모바일은 아이콘만 */
 
 /* NO RESULTS */
 .no-res{text-align:center;padding:64px 20px;color:var(--g500)}
@@ -263,7 +262,6 @@ mark{background:#FEF08A;color:var(--g900);border-radius:2px;padding:0 1px}
   line-height: 1.5;
 }
 .domain-copy-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
-.domain-copy-btn.ok { background: var(--ok) !important; color: #fff !important; border-color: var(--ok) !important; }
 
 /* ACHIEVEMENT MODAL */
 .achv-overlay {
@@ -392,7 +390,6 @@ mark{background:#FEF08A;color:var(--g900);border-radius:2px;padding:0 1px}
   flex-shrink: 0;
 }
 .achv-copy-std:hover { border-color: var(--accent); color: var(--accent); }
-.achv-copy-std.ok { background: var(--ok); color: #fff; border-color: var(--ok); }
 
 /* 학기 단위 성취수준 — 모드 토글.
    .achv-modal의 세로 flex 자식이므로 헤더·본문과 같은 20px 좌우 패딩을 줘야
@@ -1252,12 +1249,12 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
   .home-card-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
   .std-card{padding:11px 14px;gap:9px}
   /* 성취기준 검색 — 모바일 반응형 (데스크톱 불변) */
-  /* ④ 항목 버튼: 텍스트 라벨→아이콘 (정사각 터치타깃), 복사 피드백 시 폭 확장 */
+  /* ④ 항목 버튼: 복사 후에도 아이콘 자리를 유지한다 */
   .card-btns{gap:6px;align-items:center}
   .cbtn,.cbtn.sm{padding:0;width:38px;height:38px;justify-content:center}
-  .cbtn-ico{display:inline-flex;width:18px;height:18px}
+  .cbtn:not(.ok) .ki{display:block}
   .cbtn-label{display:none}
-  .cbtn.ok{width:auto;padding:0 10px}
+  .cbtn.ok span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
   /* ② 필터 태그: 줄바꿈 시 상하 여백 8~12px */
   .domain-filter{gap:10px 8px}
   /* ③ 카테고리명 세로 깨짐 방지: 이름줄이 가로 전체 → 우측 버튼은 아래로, 단어 단위 줄바꿈 */
@@ -2170,7 +2167,7 @@ body:has(.home-guide-modal[open]){overflow:hidden}
 .home-quick{display:none}
 .home-cover:has(.home-mode) .home-quick{display:grid;grid-column:1;grid-row:3;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
 .home-quick button,.collect-tools button,.study-tools :is(a,button){display:inline-flex;justify-content:center;align-items:center;gap:6px;min-height:44px;border:1px solid var(--brand-line);border-radius:8px;background:var(--surface);font:inherit;font-size:14px;font-weight:600;color:var(--brand-dark);cursor:pointer;text-decoration:none;word-break:keep-all}
-.home-quick svg{stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.home-quick button{padding-inline:4px}
 .home-quick button:hover,.collect-tools button:hover,.study-tools :is(a,button):hover{background:var(--brand-soft);border-color:var(--brand)}
 .home-recent .home-recent-label{color:var(--brand-dark);font-size:15px;font-weight:700}
 .recent-plan,.recent-plan>div{display:flex;align-items:center;flex-wrap:wrap;gap:0 16px;font-size:14px;color:var(--g800)}
@@ -2221,3 +2218,32 @@ body:has(.home-guide-modal[open]){overflow:hidden}
   .collect-panel .panel-actions{grid-column:1/-1;margin:0}
   .collect-panel .panel-actions .pbtn{flex:1 1 auto;padding:6px}
 }
+
+/* Kubai Line Duo — 보조색도 버튼 글자색을 따라간다. SVG가 클릭 대상이 되지 않도록 한다. */
+.ki{width:18px;height:18px;flex:none;vertical-align:middle;pointer-events:none;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ki-soft{opacity:.68}
+.home-quick .ki{width:21px;height:21px}
+.ki-line{transform-origin:9px center}
+.nav-drawer-item .ki{margin-right:8px}
+.domain-expl-btn .ki,.dl-btn .ki,#downloadCollectedBtn .ki{width:17px;height:17px}
+#downloadCollectedBtn,button.ok:has(> .ki){display:inline-flex;align-items:center;justify-content:center;gap:4px}
+button:is(.cbtn,.domain-copy-btn,.achv-copy-std,.achv-copy-all,.pbtn).ok:has(> .ki){background:var(--brand);border-color:var(--brand);color:var(--surface)}
+button.ok > .ki{width:16px;height:16px}
+.achv-copy-std.ok span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+
+/* 한 번만 재생한다. 키보드·터치도 같은 버튼에 반응하며 화면 이동은 기다리지 않는다. */
+@media (prefers-reduced-motion: no-preference){
+  .home-quick button:is(:hover,:focus-visible,:active) .ki-lens{animation:ki-search 260ms ease-in-out}
+  .home-quick button:is(:hover,:focus-visible,:active) .ki-tick,
+  button.ok > .ki{animation:ki-confirm 200ms ease-out;transform-box:fill-box;transform-origin:center}
+  .home-quick button:is(:hover,:focus-visible,:active) .ki-bars path{animation:ki-rise 180ms ease-out var(--ki-delay,0ms) backwards;transform-origin:center 17px}
+  .ki-bars path:nth-child(2){--ki-delay:35ms}
+  .ki-bars path:nth-child(3){--ki-delay:70ms}
+  .home-quick button:is(:hover,:focus-visible,:active) .ki-minute{animation:ki-turn 260ms ease-in-out;transform-origin:center}
+  .cover-lucky:is(:hover,:focus-visible,:active) .ki-dice{animation:ki-roll 250ms ease-in-out;transform-origin:center}
+}
+@keyframes ki-search{25%{transform:translate(-1.5px,-1px)}55%{transform:translate(1px,-1.5px)}80%{transform:translate(1.5px,1px)}}
+@keyframes ki-confirm{from{opacity:0;transform:scale(.65)}}
+@keyframes ki-rise{from{transform:scaleY(.15)}}
+@keyframes ki-turn{to{transform:rotate(360deg)}}
+@keyframes ki-roll{50%{transform:translateY(-2px) rotate(45deg)}to{transform:rotate(90deg)}}

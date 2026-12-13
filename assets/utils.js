@@ -4,6 +4,14 @@ export function esc(s) {
   return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
+// index.html의 Kubai Line Duo 도형을 공유한다. 접근 가능한 이름은 버튼의 글자/aria-label이 맡는다.
+export function kubaiIcon(name) {
+  const shape = name === 'file-down'
+    ? '<use href="#ki-file"/><use class="ki-soft ki-arrow" href="#ki-arrow"/>'
+    : `<use href="#ki-${esc(name)}"/>`;
+  return `<svg class="ki" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">${shape}</svg>`;
+}
+
 // CSV/TSV의 사용자 텍스트: 셀 경계를 제거하고 수식 시작 문자는 텍스트로 표시한다.
 export function spreadsheetText(value) {
   const s = String(value ?? '').replace(/[\t\r\n]/g, ' ');
@@ -255,6 +263,41 @@ export async function clipboardWriteText(text) {
     return Boolean(document.execCommand('copy'));
   } catch { return false; }
   finally { ta.remove(); focused?.focus?.(); }
+}
+
+// 연속 복사해도 최초 레이블과 아이콘을 복구한다. 클립보드 쓰기가 성공한 뒤에만 호출한다.
+const copyTimers = new WeakMap();
+export function showCopied(btn) {
+  const state = copyTimers.get(btn) || { original: [...btn.childNodes] };
+  clearTimeout(state.timer);
+  btn.innerHTML = `${kubaiIcon('check')}<span>복사됨!</span>`;
+  btn.classList.add('ok');
+  announce('복사됨');
+  state.timer = setTimeout(() => {
+    btn.replaceChildren(...state.original);
+    btn.classList.remove('ok');
+    copyTimers.delete(btn);
+  }, 1400);
+  copyTimers.set(btn, state);
+}
+
+// 브라우저에 다운로드를 요청한 시점에만 화살표를 움직인다. 디스크 저장 여부는 알 수 없다.
+export function downloadStandards(text, filename, btn) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+  try {
+    document.body.appendChild(a);
+    a.click();
+  } finally {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    btn.querySelector('.ki-arrow')?.animate(
+      [{ transform: 'translateY(-2px)', opacity: 0.35 }, { transform: 'translateY(0)', opacity: 1 }],
+      { duration: 230, easing: 'ease-out' }
+    );
+  }
 }
 
 // 가로로 넘치는 영역(.scroll-fade)에 '더 있음' 페이드를 켠다: 스크롤 위치에 따라 .fade-l/.fade-r,
