@@ -2,7 +2,7 @@ import { esc, registerActions, pageHead, uiToast } from './utils.js';
 import * as planCtx from './planctx.js';
 
 // --- Chasi State ---
-// 저장: jungle_chasi = { v:2, slots: { '<과목id>:<학기>': 상태 } }. 학년도·학기는 수업/평가계획 공통 컨텍스트가 원천.
+// 저장은 planctx의 과목·학기별 독립 키를 사용한다. 백업은 v2 슬롯 형식을 유지한다.
 // chasiState는 같은 객체를 유지한다(테스트·다른 모듈이 참조) — 슬롯이 바뀌면 내용만 갈아끼운다.
 function chasiNormalize(s) {
   if (!s.days) {
@@ -16,7 +16,7 @@ function chasiNormalize(s) {
   delete s.weeklyHours; delete s.dayHours;
   return s;
 }
-const chasiStore = planCtx.slotStore('jungle_chasi', { legacyToSlot: raw => [planCtx.legacyKey(raw), chasiNormalize(raw)] });
+const chasiStore = planCtx.slotStore('jungle_chasi');
 const chasiState = {};
 let chasiPreview = null; // 수업계획 반영 미리보기(열려 있으면 계획 객체)
 function chasiLoadSlot() {
@@ -152,7 +152,7 @@ function chasiWeeklyAlerts() {
     if (expected > 0 && actual < expected) {      
       // 주차 레이블: 월요일 기준 월/주차      
       const month   = mon.getMonth() + 1;      
-      const weekNum = Math.ceil(mon.getDate() / 7);      
+      const weekNum = planCtx.mondayWeek(mon);
       const year    = mon.getFullYear();      
       alerts.push({ year, month, weekNum, expected, actual, lost: expected - actual, reasons: [...reasons] });    
     }  
@@ -192,7 +192,7 @@ function chasiWeekPlan() {
     if (!inRange) continue;
     const rs = [...reasons].join(' ');
     const kind = /고사|시험/.test(rs) ? 'exam' : /방학/.test(rs) ? 'vacation' : (expected > 0 && hours === 0) ? 'event' : 'lesson';
-    weeks.push({ mw: (mon.getMonth() + 1) + '/' + Math.ceil(mon.getDate() / 7), hours, kind, reasons: [...reasons] });
+    weeks.push({ mw: (mon.getMonth() + 1) + '/' + planCtx.mondayWeek(mon), hours, kind, reasons: [...reasons] });
   }
   const total = weeks.reduce((a, w) => a + w.hours, 0);
   return { weeks, total };

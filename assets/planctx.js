@@ -1,4 +1,4 @@
-import { esc, loadState, saveState, registerActions } from './utils.js';
+import { esc, loadState, saveState, registerActions, validStoredState, readableSlot, persistChange, markUnreadable } from './utils.js';
 import { NON_SUBJECT_TYPES } from './state.js';
 
 // --- 수업/평가계획 공통 컨텍스트 (2026-10) ---
@@ -46,33 +46,130 @@ export function slotKey(c = ctx) { return c.subjectId + ':' + c.semester; }
 export function subjectIdx(c = ctx) { return SUBJECTS.findIndex(s => s.id === c.subjectId); }
 export function subject(c = ctx) { return SUBJECTS[subjectIdx(c)]; }
 
-// --- 슬롯 저장소 ---
-// 저장 형식: { v: 2, slots: { 'middle:1': {...}, 'high:2': {...} } }
-// legacyToSlot(raw) → [slotKey, data] : 슬롯 이전 형식(과목·학기를 품은 단일 객체)을 해당 슬롯으로 옮긴다.
-export function slotStore(storageKey, { legacyToSlot } = {}) {
-  let doc = loadState(storageKey, null);
-  if (!doc || typeof doc !== 'object' || !doc.slots) {
-    const slots = {};
-    if (doc && typeof doc === 'object' && legacyToSlot) {
-      const moved = legacyToSlot(doc);
-      if (moved) slots[moved[0]] = moved[1];
+// 이전 v2 문서는 읽기 전용으로 남긴다. 변경은 과목·학기별 독립 키에만 기록한다.
+// Web Locks로 순서를 정해도 다른 탭의 localStorage에는 직전 쓰기가 늦게 보일 수 있다.
+export const PLAN_KEYS = ['jungle_lesson_plan', 'jungle_evalplan', 'jungle_rubric', 'jungle_regexam', 'jungle_chasi'];
+const legacySubject = ctx.subjectId;
+function oldSlots(key, raw) {
+  if (raw === null) return {};
+  const doc = JSON.parse(raw);
+  if (doc?.v === 2 && doc.slots && typeof doc.slots === 'object' && !Array.isArray(doc.slots)) return doc.slots;
+  if (!readableSlot(key, doc)) throw new Error('Unreadable plan');
+  // 슬롯 도입 전의 단일 객체. 과목이 없는 자료는 처음 열었을 때의 과목에 고정한다.
+  const subjectId = SUBJECTS[doc.subjectIdx]?.id || legacySubject;
+  return { [subjectId + ':' + (doc.semester === 2 ? 2 : 1)]: doc };
+}
+export function slotIds(key) {
+  if (!PLAN_KEYS.includes(key)) return [];
+  const ids = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const id = localStorage.key(i);
+    if (id?.startsWith(key + '/') && /^[\w-]+:[12]$/.test(id.slice(key.length + 1))) ids.push(id);
+  }
+  return ids;
+}
+// 백업·리마인더는 독립 저장분을 이전과 같은 v2 문서로 읽는다. null은 옛 슬롯의 삭제 표시다.
+export function planDocument(key, raw, ids, changes = [], damaged) {
+  let slots;
+  try { slots = oldSlots(key, raw); }
+  catch (e) {
+    if (!damaged) throw e;
+    damaged(key, raw);
+    slots = {};
+  }
+  function apply(slot, json) {
+    if (json === 'null') delete slots[slot];
+    else if (json !== null) slots[slot] = JSON.parse(json);
+  }
+  for (const id of ids) {
+    let json;
+    try { json = localStorage.getItem(id); apply(id.slice(key.length + 1), json); }
+    catch (e) {
+      if (!damaged) throw e;
+      damaged(id, json);
     }
-    doc = { v: 2, slots };
-    // 손상된 저장소는 화면에서 기본값을 쓰되 원본을 자동으로 덮어쓰지 않는다.
-    // 유효한 구형 데이터의 마이그레이션과 첫 사용만 저장한다.
-    try { if (Object.keys(slots).length || localStorage.getItem(storageKey) === null) saveState(storageKey, doc); } catch {}
+  }
+  for (const { slot, json } of changes) apply(slot, json);
+  return { v: 2, slots };
+}
+
+export function slotStore(storageKey) {
+  // 슬롯 이전 형식만 한 번 변환한다. 초기화 때 빈 문서를 쓰거나 손상된 원본을 대체하지 않는다.
+  const legacy = loadState(storageKey, null);
+  if (legacy && !Object.hasOwn(legacy, 'slots')) {
+    const slots = oldSlots(storageKey, JSON.stringify(legacy));
+    saveState(storageKey, { v: 2, slots });
+  }
+  const base = new Map(), drafts = new Map(), edited = new Set();
+  // 동시에 같은 항목을 쓴 두 탭이 모두 이전 값을 읽었더라도, 뒤늦게 도착한
+  // storage 알림에서 사라진 사본을 다시 미저장 상태로 보관한다.
+  window.addEventListener('storage', event => {
+    if (!event.key?.startsWith(storageKey + '/')) return;
+    const key = event.key.slice(storageKey.length + 1);
+    if (!edited.has(key) || drafts.has(key)) return;
+    const own = base.get(key) ?? 'null';
+    if (event.newValue === own || localStorage.getItem(event.key) === own) return;
+    update(key, JSON.parse(own), true);
+  });
+  function current(key) {
+    const raw = localStorage.getItem(storageKey + '/' + key);
+    if (raw !== null) return raw === 'null' ? undefined : JSON.parse(raw);
+    return oldSlots(storageKey, localStorage.getItem(storageKey))[key];
+  }
+  function load(key = slotKey()) {
+    if (drafts.has(key)) return JSON.parse(drafts.get(key));
+    edited.delete(key);
+    const id = storageKey + '/' + key;
+    try {
+      const value = current(key);
+      const safe = readableSlot(storageKey, value);
+      base.set(key, JSON.stringify(value));
+      markUnreadable(id, value !== undefined && !safe);
+      return safe;
+    } catch {
+      base.set(key, undefined);
+      markUnreadable(id, true);
+      return null;
+    }
+  }
+  function update(key, value, conflict = false) {
+    if (!base.has(key)) load(key);
+    const json = JSON.stringify(value);
+    drafts.set(key, json);
+    return persistChange({
+      key: storageKey, slot: key, json,
+      check() {
+        const old = current(key);
+        if (old !== undefined && !readableSlot(storageKey, old)) return 'invalid';
+        if (json !== 'null' && !validStoredState(storageKey, JSON.parse(json))) return 'invalid';
+        const latest = JSON.stringify(old);
+        if (latest !== base.get(key) && latest !== json) return 'conflict';
+      },
+      saved() {
+        base.set(key, json === 'null' ? undefined : json);
+        edited.add(key);
+        drafts.delete(key);
+        markUnreadable(storageKey + '/' + key, false);
+      },
+    }, conflict);
   }
   return {
-    load(key = slotKey()) { const d = doc.slots[key]; return d ? JSON.parse(JSON.stringify(d)) : null; },
-    save(data, key = slotKey()) { doc.slots[key] = data; saveState(storageKey, doc); },
-    remove(key = slotKey()) { delete doc.slots[key]; saveState(storageKey, doc); },
-    keys() { return Object.keys(doc.slots); },
+    load,
+    save(data, key = slotKey()) { return update(key, data); },
+    remove(key = slotKey()) { return update(key, null); },
+    keys() {
+      const changes = [...drafts].map(([slot, json]) => ({ slot, json }));
+      return Object.keys(planDocument(storageKey, localStorage.getItem(storageKey), slotIds(storageKey), changes).slots);
+    },
   };
 }
-// 예전 단일 객체의 subjectIdx·semester → 슬롯 키
-export function legacyKey(s) {
-  const subj = SUBJECTS[typeof s.subjectIdx === 'number' ? s.subjectIdx : -1];
-  return (subj ? subj.id : ctx.subjectId) + ':' + (s.semester === 2 ? 2 : 1);
+
+// 그 주 월요일이 속한 달의 첫 월요일부터 1주로 센다.
+export function mondayWeek(mon) { return Math.ceil(mon.getDate() / 7); }
+export function monthWeeks(year, month) {
+  const last = new Date(year, month, 0);
+  last.setDate(last.getDate() - (last.getDay() + 6) % 7);
+  return mondayWeek(last);
 }
 
 // 주차 표기 공용: '4/3' → '4월 3주' (수업계획·평가계획·정기시험이 같은 말을 쓰게)

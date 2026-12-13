@@ -5,7 +5,7 @@ import { openStdPicker } from './stdpicker.js';
 import * as planCtx from './planctx.js';
 
 // --- Rubric State ---
-// 저장: jungle_rubric = { v:2, slots: { '<과목id>:<학기>': 루브릭 } } — 예전 단일 객체는 그 과목·학기 슬롯으로 옮긴다.
+// 저장은 planctx의 과목·학기별 독립 키를 사용한다. 백업은 v2 슬롯 형식을 유지한다.
 // 과목·학기는 수업/평가계획 공통 컨텍스트가 원천(subjectIdx·semester는 표시·복사용 사본).
 function rubricBlank() { return { selectedCodes:[], evalName:'', task:'', totalScore:'', baseScore:'', generated:false, rubricRows:[] }; }
 function rubricNormalize(s) {
@@ -14,7 +14,7 @@ function rubricNormalize(s) {
   if (!Array.isArray(s.selectedCodes)) s.selectedCodes = [];
   return s;
 }
-const rubricStore = planCtx.slotStore('jungle_rubric', { legacyToSlot: raw => [planCtx.legacyKey(raw), rubricNormalize(raw)] });
+const rubricStore = planCtx.slotStore('jungle_rubric');
 function rubricLoad() {
   const s = rubricNormalize(rubricStore.load() || rubricBlank());
   s.subjectIdx = planCtx.subjectIdx();

@@ -3,7 +3,7 @@ import { openStdPicker } from './stdpicker.js';
 import * as planCtx from './planctx.js';
 
 // --- RegExam State ---
-// 저장: jungle_regexam = { v:2, slots: { '<과목id>:<학기>': 출제 계획 } } — 예전 단일 객체는 지금 과목·학기 슬롯으로 옮긴다.
+// 저장은 planctx의 과목·학기별 독립 키를 사용한다. 백업은 v2 슬롯 형식을 유지한다.
 function regExamBlank() { return { rows: Array.from({length:20}, (_,i) => ({num:i+1, topic:'', stds:[], level:'중', score:0})), scoreH:4, scoreM:3, scoreL:2, examIdx:0 }; }
 function regExamNormalize(s) {
   s.rows = (s.rows || []).map((r, i) => ({
@@ -18,7 +18,7 @@ function regExamNormalize(s) {
   if (typeof s.examIdx !== 'number') s.examIdx = 0;
   return s;
 }
-const regExamStore = planCtx.slotStore('jungle_regexam', { legacyToSlot: raw => [planCtx.legacyKey(raw), regExamNormalize(raw)] });
+const regExamStore = planCtx.slotStore('jungle_regexam');
 let regExamState = regExamNormalize(regExamStore.load() || regExamBlank());
 planCtx.subscribe(() => { regExamState = regExamNormalize(regExamStore.load() || regExamBlank()); });
 function regExamSave() { regExamStore.save(regExamState); }

@@ -1,7 +1,8 @@
 // 실제 앱 이벤트 → CSV/클립보드/모달을 검증한다. 디스크·사용자 데이터는 쓰지 않는다.
 import './test.mjs';
 import assert from 'node:assert/strict';
-import { initDelegation } from '../assets/utils.js';
+import { initDelegation, pendingChanges, retrySaves, saveState } from '../assets/utils.js';
+import { backupSnapshot } from '../assets/backup.js';
 import { __gcTest as gc } from '../assets/gradecalc.js';
 import { __chasiTest as ch, renderChasi } from '../assets/chasi.js';
 import { evalState, __evalTest as ep } from '../assets/evalplan.js';
@@ -12,6 +13,7 @@ import * as planCtx from '../assets/planctx.js';
 import { renderAll } from './render.mjs';
 import { runInvariants } from './invariants.mjs';
 
+const stored = key => planCtx.planDocument(key, localStorage.getItem(key), planCtx.slotIds(key));
 const events = {};
 initDelegation({ addEventListener(type, fn) { events[type] = fn; } });
 function fire(type, name, args = [], fields = {}) {
@@ -170,12 +172,12 @@ try {
     window.stdPickerChangeSubject(high);
     fire('change', 'sp:toggle', [hc], { checked: true });
     window.stdPickerConfirm();
-    assert.deepEqual(JSON.parse(localStorage.getItem('jungle_lesson_plan')).slots['middle:1'].rows[0].linkedCodes, []);
+    assert.deepEqual(stored('jungle_lesson_plan').slots['middle:1'].rows[0].linkedCodes, []);
     fire('click', 'rubric:openModal');
     window.stdPickerChangeSubject(high);
     fire('change', 'sp:toggle', [hc], { checked: true });
     window.stdPickerConfirm();
-    assert.deepEqual(JSON.parse(localStorage.getItem('jungle_rubric')).slots['middle:1'].selectedCodes, []);
+    assert.deepEqual(stored('jungle_rubric').slots['middle:1'].selectedCodes, []);
   });
   await test('과목 전환 가능한 선택기는 잠금 상태를 이어받지 않음', () => {
     let chosen;
@@ -202,6 +204,77 @@ try {
     for (const s of screens.filter(s => s.kind === 'evalPreview'))
       s.html = s.html.replace(/(<tr data-eval-row="score">)[\s\S]*?<\/td>/, '$1');
     assert.ok(runInvariants(screens).violations.length >= 2);
+  });
+
+  await test('잘못된 반영 비율은 마지막 정상값과 다른 과목을 보존', () => {
+    planCtx.set({ subjectId: 'high', semester: 1 });
+    fire('click','ev:generate');
+    fire('input','ev:ratio',[0], { value:'12.5', setAttribute() {} });
+    for (const value of ['-1', '100.1', '', '1e400']) {
+      fire('input','ev:ratio',[0], { value, setAttribute() {} });
+      assert.equal(evalState.items[0].ratio, 12.5);
+    }
+    const key = 'jungle_evalplan';
+    const doc = stored(key);
+    planCtx.slotIds(key).forEach(id => localStorage.removeItem(id));
+    assert.equal(doc.slots['high:1'].items[0].ratio, 12.5);
+    doc.slots['high:1'].items[0].ratio = -1;
+    doc.slots['middle:1'] = { items: [{ type:'exam', name:'중간', ratio:100 }] };
+    doc.slots['high:2'] = { items: '손상' };
+    localStorage.setItem(key, JSON.stringify(doc));
+    const store = planCtx.slotStore(key);
+    assert.equal(store.load('high:1').items[0].ratio, '');
+    assert.equal(store.load('middle:1').items[0].name, '중간');
+    assert.equal(store.save({items:[]}, 'middle:1'), true);
+    const saved = stored(key);
+    assert.deepEqual(saved.slots['high:1'], doc.slots['high:1']);
+    assert.deepEqual(saved.slots['high:2'], doc.slots['high:2']);
+    const backup = backupSnapshot();
+    assert.deepEqual(JSON.parse(backup.originals[key]), saved);
+    assert.equal(JSON.parse(backup.data[key]).slots['high:1'].items[0].ratio, '');
+    assert.equal(store.load('high:2'), null);
+    assert.equal(store.save({items:[]}, 'high:2'), false);
+    assert.deepEqual(stored(key), saved);
+  });
+  await test('두 탭의 다른 과목 저장·삭제 병합과 동일 과목 충돌 보존', () => {
+    const key = 'jungle_lesson_plan';
+    const a = planCtx.slotStore(key), b = planCtx.slotStore(key);
+    const first = 'middle:1', second = 'high:2';
+    a.load(first); b.load(first); b.load(second);
+    const row = content => ({ rows: [{ content }] });
+    assert.ok(a.save(row('A'), first));
+    assert.ok(b.save(row('B'), second));
+    assert.equal(b.save(row('B의 수정본'), first), false);
+    assert.deepEqual(a.load(first), row('A'));
+    assert.deepEqual(b.load(first), row('B의 수정본'));
+    const file = backupSnapshot();
+    assert.deepEqual(JSON.parse(file.originals[key]).slots[first], row('A'));
+    assert.deepEqual(JSON.parse(file.data[key]).slots[first], row('B의 수정본'));
+    assert.ok(b.remove(second));
+    assert.deepEqual(a.keys(), [first]);
+    assert.deepEqual(a.load(first), row('A'));
+  });
+  await test('공간 부족 시 여러 과목의 최신 수정본을 내려받고 재시도', () => {
+    const key = 'jungle_regexam', store = planCtx.slotStore(key);
+    const set = localStorage.setItem;
+    try {
+      localStorage.setItem = () => { throw new Error('quota'); };
+      assert.equal(saveState('jungle_collected', []), false);
+      for (const id of ['high:1','middle:2']) {
+        const data = { rows: [{ topic: id }] };
+        assert.equal(store.save(data, id), false);
+        data.rows[0].topic = '외부 변경';
+        assert.equal(store.load(id).rows[0].topic, id);
+      }
+      const file = backupSnapshot();
+      assert.equal(file.recovery, true);
+      assert.equal(file.data.jungle_collected, '[]');
+      const slots = JSON.parse(file.data[key]).slots;
+      for (const id of ['high:1','middle:2']) assert.equal(slots[id].rows[0].topic, id);
+    } finally { localStorage.setItem = set; }
+    retrySaves();
+    assert.equal(pendingChanges().some(c => [key,'jungle_collected'].includes(c.key)), false);
+    assert.equal(stored(key).slots['high:1'].rows[0].topic, 'high:1');
   });
 
   await test('계산과 다르게 해석되는 진법 표기는 거부', () => {

@@ -48,7 +48,7 @@ globalThis.location = { hash:'', origin:'http://localhost' };
 globalThis.history = { replaceState(){}, pushState(){} };
 globalThis.requestAnimationFrame = (cb) => { try { cb(); } catch(e){} return 1; };
 globalThis.setTimeout = () => 0;   // 타이핑 애니메이션 무한루프 방지
-globalThis.localStorage = { _d:{}, getItem(k){return this._d[k]??null;}, setItem(k,v){this._d[k]=String(v);}, removeItem(k){delete this._d[k];} };
+globalThis.localStorage = { _d: {}, get length() { return Object.keys(this._d).length; }, key(i) { return Object.keys(this._d)[i]; }, getItem(k){return this._d[k]??null;}, setItem(k,v){this._d[k]=String(v);}, removeItem(k){delete this._d[k];} };
 globalThis.CSS = { escape:(s)=>s };
 globalThis.addEventListener = () => {};
 globalThis.scrollTo = () => {};

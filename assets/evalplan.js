@@ -1,4 +1,4 @@
-﻿import { esc, trapFocus, releaseFocus, loadState, saveState, registerActions, pageHead, emptySteps, uiToast, uiConfirm } from './utils.js';
+﻿import { esc, trapFocus, releaseFocus, loadState, saveState, validPercent, registerActions, pageHead, emptySteps, uiToast, uiConfirm } from './utils.js';
 import { NON_SUBJECT_TYPES } from './state.js';
 import { openStdPicker } from './stdpicker.js';
 import * as planCtx from './planctx.js';
@@ -7,13 +7,17 @@ import * as planCtx from './planctx.js';
 export let evalPlanSubtab = 'lesson';
 export function setEvalPlanSubtab(v) { evalPlanSubtab = v; }
 
-// 저장: jungle_evalplan = { v:2, slots: { '<과목id>:<학기>': 평가계획 } } (planctx 슬롯 저장소).
+// 저장은 planctx의 과목·학기별 독립 키를 사용한다. 백업은 v2 슬롯 형식을 유지한다.
 // 예전 단일 객체(subjectIdx·semester 포함)는 그 과목·학기 슬롯으로 옮긴다. 아주 옛 키 'evalplan'도 먼저 흡수.
 (() => {
   const migrated = loadState('evalplan', null);
-  if (migrated) { if (!loadState('jungle_evalplan', null)) saveState('jungle_evalplan', migrated); try { localStorage.removeItem('evalplan'); } catch(e) {} }
+  if (!migrated) return;
+  try {
+    if (localStorage.getItem('jungle_evalplan') === null && saveState('jungle_evalplan', migrated))
+      localStorage.removeItem('evalplan');
+  } catch { /* 새 저장을 확인하지 못한 경우 옛 키를 유지한다 */ }
 })();
-const evalStore = planCtx.slotStore('jungle_evalplan', { legacyToSlot: raw => [planCtx.legacyKey(raw), raw] });
+const evalStore = planCtx.slotStore('jungle_evalplan');
 function evalDefault() { return { examCount:1, perfCount:3, items:[], generated:false, examKind:'final', sumOpen:false }; }
 // evalState는 export const — 슬롯이 바뀌면 같은 객체의 내용만 갈아끼운다(다른 모듈·테스트가 참조)
 export const evalState = {};
@@ -176,7 +180,7 @@ function evalStatus() {
   if (!evalState.generated || !evalState.items.length) return 'none';
   const linked = evalLinkedSet();
   const all = evalAllCodes();
-  return evalRatioSum(evalState.items) === 100 && all.length && all.every(c => linked.has(c)) ? 'done' : 'draft';
+  return evalState.items.every(it => validPercent(it.ratio)) && evalRatioSum(evalState.items) === 100 && all.length && all.every(c => linked.has(c)) ? 'done' : 'draft';
 }
 planCtx.provide('evalStatus', evalStatus);
 planCtx.provide('evalProgress', () => {
@@ -199,7 +203,8 @@ function evalSummaryHtml() {
   const linked = evalLinkedSet();
   const uncov = all.filter(c => !linked.has(c));
   const covered = all.length - uncov.length;
-  const ok = total === 100;
+  const incomplete = evalState.items.some(it => !validPercent(it.ratio));
+  const ok = !incomplete && total === 100;
   const essayRatio = evalEssayRatio(evalState.items);
   // 처음엔 중립색: 아직 어떤 항목에도 성취기준을 연결하지 않았으면 미연결을 빨갛게 몰아세우지 않는다
   const started = evalState.items.some(it => it.linkedCodes.length);
@@ -210,7 +215,7 @@ function evalSummaryHtml() {
     </div>` : '';
   return `<div class="eval-sum-inner">
     <span class="eval-sum-line">
-      <span class="eval-sum-ratio ${ok ? 'ok' : started || total ? 'warn' : ''}">비율 합계 ${total}%${ok ? '' : total > 100 ? ' ▲초과' : ' ▼미달'}</span>
+      <span class="eval-sum-ratio ${ok ? 'ok' : started || total ? 'warn' : ''}">비율 합계 ${total}%${incomplete ? ' · 비율 확인' : ok ? '' : total > 100 ? ' ▲초과' : ' ▼미달'}</span>
       <span class="eval-sum-dot">·</span>
       <span class="eval-sum-cov">커버리지 <strong>${covered}/${all.length}</strong> <span class="eval-sum-base">(${baseNote})</span></span>
       <span class="eval-sum-dot">·</span>
@@ -290,13 +295,16 @@ function evalCardHtml(item, i, weeks = []) {
     <input class="eval-card-name" type="text" value="${esc(item.name)}"
       data-oninput="ev:name" data-args="${ai}" placeholder="평가명 입력">
     <div class="eval-ratio-row">
-      <input class="eval-ratio-input" type="number" min="0" max="100" value="${esc(item.ratio)}"
+      <input class="eval-ratio-input" type="number" required min="0" max="100" step="any" value="${esc(item.ratio ?? '')}"
+        aria-label="${esc(item.name)} 반영 비율(%)" aria-invalid="${!validPercent(item.ratio)}"
+        aria-describedby="ratioNote_${i}" data-onblur="ev:ratio"
         data-oninput="ev:ratio" data-args="${ai}">
       <span class="eval-ratio-label">%</span>
       ${!isExam ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--g600);cursor:pointer;white-space:nowrap">
         <input type="checkbox" ${item.isEssay?'checked':''} data-onchange="ev:essay" data-args="${ai}" style="cursor:pointer">논술형</label>` : ''}
       <button class="eval-link-btn" data-onclick="ev:openModal" data-args="${ai}">성취기준 연결 ＋</button>
     </div>
+    <span id="ratioNote_${i}" class="eval-ratio-note" role="status"${validPercent(item.ratio) ? ' hidden' : ''}>반영 비율을 확인하고 0~100%로 입력하세요.</span>
     ${scoreHtml}
     <div class="eval-badges">${badgesHtml}</div>
     <div>
@@ -379,7 +387,21 @@ function evalGenItems() {
   evalSave(); evalRerender();
 }
 function evalUpdateName(i, val) {  evalState.items[i].name = val; evalSave(); evalShowSummary();}
-function evalUpdateRatio(i, val) {  evalState.items[i].ratio = isNaN(val)?0:val; evalSave(); evalShowSummary();}
+function evalUpdateRatio(i, el, blur = false) {
+  const item = evalState.items[i];
+  if (!item) return;
+  if (blur && !validPercent(el.value) && validPercent(item.ratio)) {
+    el.value = item.ratio;
+    uiToast('반영 비율이 0~100% 범위를 벗어나 이전 값으로 되돌렸습니다.', { isErr: true });
+  }
+  const valid = validPercent(el.value);
+  el.setAttribute('aria-invalid', String(!valid));
+  const note = document.getElementById('ratioNote_' + i);
+  if (note) note.hidden = valid;
+  if (!valid || blur) return;
+  item.ratio = +el.value;
+  evalSave(); evalShowSummary();
+}
 function evalScoreValue(raw) { if (String(raw).trim() === '') return ''; const n = +raw; return isNaN(n) ? '' : Math.max(0, n); }
 function evalUpdateScoreChoice(i, raw) {
   evalState.items[i].scoreChoice = evalScoreValue(raw);
@@ -438,7 +460,12 @@ async function evalReset() {
   } });
 }
 function evalOpenPreview() {  
-  if (!evalState.generated || !evalState.items.length) return;  
+  if (!evalState.generated || !evalState.items.length) return;
+  if (evalState.items.some(it => !validPercent(it.ratio))) {
+    document.querySelector('.eval-ratio-input[aria-invalid="true"]')?.focus();
+    uiToast('각 항목의 반영 비율을 확인하세요.', { isErr: true });
+    return;
+  }
   document.getElementById('evalPreviewBody').innerHTML = evalPreviewTableHtml();  
   const m = document.getElementById('evalPreviewModal');
   m.style.display = 'flex';
@@ -605,13 +632,16 @@ registerActions('click', {
 });
 registerActions('input', {
   'ev:name':        function(el, e, i) { evalUpdateName(i, el.value); },
-  'ev:ratio':       function(el, e, i) { evalUpdateRatio(i, +el.value); },
+  'ev:ratio':       function(el, e, i) { evalUpdateRatio(i, el); },
   'ev:scoreChoice': function(el, e, i) { evalUpdateScoreChoice(i, el.value); },
   'ev:scoreEssay':  function(el, e, i) { evalUpdateScoreEssay(i, el.value); },
   'ev:period':      function(el, e, i) { evalUpdatePeriod(i, el.value); },
   'ev:elements':    function(el, e, i) { evalUpdateElements(i, el.value); },
   'ev:examCount':   function(el) { evalState.examCount = Math.max(0, Math.min(2, +el.value||0)); evalSave(); const f = document.getElementById('evalExamKindField'); if (f) f.hidden = evalState.examCount !== 1; },
   'ev:perfCount':   function(el) { evalState.perfCount = Math.max(1, Math.min(5, +el.value||1)); },
+});
+registerActions('blur', {
+  'ev:ratio': function(el, e, i) { evalUpdateRatio(i, el, true); },
 });
 registerActions('change', {
   'ev:importPick': function(el, e, i) { if (evalImport && evalImport[i]) evalImport[i].pick = el.checked; },

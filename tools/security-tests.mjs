@@ -107,11 +107,39 @@ await test('valid old backup imports and unknown keys are ignored', async () => 
 await test('storage failure restores the previous values without reloading', async () => {
   const set = localStorage.setItem;
   const before = localStorage.getItem('jungle_collected');
+  const part = 'jungle_lesson_plan/middle:1', content = JSON.stringify({ rows:[{content:'원본'}] });
+  localStorage.setItem(part, content);
   localStorage.setItem = function(k,v) { if(k==='jungle_darkmode'&&v==='0') throw new Error('quota'); return set.call(this,k,v); };
-  try { await importData({jungle_collected:'[]',jungle_darkmode:'0'}); }
+  try { await importData({jungle_collected:'[]',jungle_darkmode:'0',jungle_lesson_plan:JSON.stringify({v:2,slots:{}})}); }
   finally {localStorage.setItem=set;}
   assert.equal(reloads,1); assert.equal(localStorage.getItem('jungle_collected'),before);
   assert.equal(localStorage.getItem('jungle_darkmode'),'1');
+  assert.equal(localStorage.getItem(part),content);
+});
+await test('v2 복원은 이전 수정본만 교체하고 다른 도구와 개인 설정은 보존한다', async () => {
+  const part = 'jungle_rubric/high:1';
+  localStorage.setItem(part, JSON.stringify({ task:'루브릭' }));
+  const plan = { v:2, slots:{'middle:1':{rows:[{content:'복원'}]}} };
+  await importData({jungle_lesson_plan:JSON.stringify(plan)});
+  assert.equal(reloads,2);
+  assert.equal(localStorage.getItem('jungle_lesson_plan/middle:1'),null);
+  assert.deepEqual(JSON.parse(localStorage.getItem('jungle_lesson_plan')), plan);
+  assert.equal(JSON.parse(localStorage.getItem(part)).task,'루브릭');
+});
+await test('복구 백업에도 학생 번호·점수·API 키를 담지 않는다', async () => {
+  const { backupSnapshot } = await import('../assets/backup.js');
+  localStorage.setItem('jungle_gemini_api_key','private-test');
+  localStorage.setItem('jungle_gradecalc', JSON.stringify({ ratios:{e1:20,e2:40,perf:40}, students:[{sid:'private-test',s1:75}] }));
+  const file = backupSnapshot();
+  assert.equal(JSON.stringify(file).includes('private-test'), false);
+  assert.deepEqual(JSON.parse(file.data.jungle_gradecalc), {ratios:{e1:20,e2:40,perf:40}});
+});
+await test('옛 백업의 음수 평가 비율만 비워 복구하고 다른 과목은 보존한다', async () => {
+  const slot = ratio => ({ items:[{ type:'exam', name:'기말', ratio }] });
+  const plan = { v:2, slots:{'high:1':slot(-1),'middle:1':slot(50)} };
+  await importData({jungle_evalplan:JSON.stringify(plan)});
+  assert.equal(reloads,3);
+  assert.deepEqual(JSON.parse(localStorage.getItem('jungle_evalplan')).slots, {'high:1':slot(''),'middle:1':slot(50)});
 });
 document.createElement=originalCreate; document.body.appendChild=oldAppend;
 console.log(`보안 회귀: ${passed} 통과 / ${failures.length} 실패`);

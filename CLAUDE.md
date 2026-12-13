@@ -77,7 +77,7 @@
 
 ## localStorage 키 (신규 추가 시 backup.js BACKUP_KEYS도 갱신)
 
-수업/평가계획 도구 키(`jungle_lesson_plan`·`jungle_evalplan`·`jungle_rubric`·`jungle_regexam`·`jungle_chasi`)는 2026-10부터 `{ v:2, slots: { "<과목id>:<학기>": 데이터 } }` 형식 — 예전 단일 객체는 첫 로드 때 그 과목·학기 슬롯으로 옮겨진다. 공통 기준은 `jungle_plan_ctx`.
+수업/평가계획 도구 키(`jungle_lesson_plan`·`jungle_evalplan`·`jungle_rubric`·`jungle_regexam`·`jungle_chasi`)는 v102부터 `<도구 키>/<과목id>:<학기>`에 변경분만 독립 저장한다. 값 `null`은 삭제 표시다. 옛 단일 객체는 v2로 한 번 옮긴다. 기존 `{ v:2, slots: { "<과목id>:<학기>": 데이터 } }` 문서에서 변경분이 없는 과목을 읽고 백업도 이 형식으로 합친다. 복원 시 대상 도구의 독립 키도 함께 교체·롤백한다. 공통 기준은 `jungle_plan_ctx`.
 
 
 `jungle_last_backup`(마지막 백업 시각) · `jungle_backup_nag`(백업 권유 배너 since·dismissedAt) · `jungle_collected`(2026-10 이전 `collected` — collect.js가 첫 로드 때 옮기고 삭제, 옛 백업 파일의 `collected`도 복원 시 변환) · `jungle_rubric` · `jungle_lesson_plan`(v2 행 형식 — lessonplan.js `lpMigrate`) · `jungle_evalplan` · `jungle_regexam` · `jungle_gradecalc`(반영비율·동점자 설정만 — **학생 점수·번호는 비영속**) · `jungle_chasi` · `jungle_darkmode` · `jungle_visited` · `jungle_last_used` · Gemini 키(gemini.js, 기본 탭 메모리·기기 저장은 명시적 선택·삭제버튼·헤더 전송). Gemini 키와 저장 선택 플래그는 백업 제외. 백업/저장소 형식은 utils.js validStoredState로 검증하며, tools/security-tests.mjs를 verify가 실행한다.

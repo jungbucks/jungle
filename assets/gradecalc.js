@@ -1,4 +1,4 @@
-import { esc, loadState, saveState, registerActions, pageHead, clipboardWriteText, uiToast, uiConfirm, spreadsheetText } from './utils.js';
+import { esc, validPercent, loadState, saveState, registerActions, pageHead, clipboardWriteText, uiToast, uiConfirm, spreadsheetText } from './utils.js';
 
 // --- 내신 5등급제 성적 산출기 (상대평가) ---
 // 개인정보 방침: 번호·점수(students)는 localStorage에 저장하지 않는다 — 메모리에만 존재, 탭 닫으면 소멸.
@@ -18,7 +18,18 @@ const gcState = (() => {
 let gcResults = null; // 계산 결과 캐시 (렌더링용, 저장 안 함)
 let gcSeq = 0;
 
-function gcSave() { saveState('jungle_gradecalc', { ratios: gcState.ratios, tieMode: gcState.tieMode }); }
+function gcRatioStatus() {
+  const { e1, e2, perf } = gcState.ratios;
+  const values = [e1, e2, perf];
+  const invalid = values.findIndex(v => !validPercent(v));
+  if (invalid !== -1) return { ok: false, invalid, label: '각 비율을 0~100%로 입력하세요' };
+  const sum = +e1 + +e2 + +perf;
+  const ok = Math.abs(sum - 100) < 1e-10;
+  return { ok, invalid, label: ok ? '합계 100%' : `합계 ${+sum.toFixed(10)}% · 100%로 맞춰 주세요` };
+}
+function gcSave() {
+  if (gcRatioStatus().ok) saveState('jungle_gradecalc', { ratios: gcState.ratios, tieMode: gcState.tieMode });
+}
 
 // 점수가 입력된 채 탭을 닫거나 새로고침하면 소멸 — 실수 방지 경고 (SPA 내부 이동은 해당 없음)
 window.addEventListener('beforeunload', (e) => {
@@ -53,6 +64,7 @@ function gcGradeCums(N) {
 }
 
 function gcCompute() {
+  if (!gcRatioStatus().ok) return null;
   const { e1, e2 } = gcState.ratios;
   const r1 = gcNum(e1) / 100, r2 = gcNum(e2) / 100;
   const rows = gcActiveStudents().map(st => {
@@ -87,7 +99,7 @@ function gcScoreInvalid(v, max = 100) {
   const n = parseFloat(v);
   return isNaN(n) || n < 0 || n > max;
 }
-function gcPerfMax() { return gcNum(gcState.ratios.perf); }
+function gcPerfMax() { return validPercent(gcState.ratios.perf) ? +gcState.ratios.perf : 0; }
 function gcDupSids() {
   const seen = {}, dups = new Set();
   gcState.students.forEach(st => {
@@ -159,11 +171,14 @@ async function gcCalculate() {
     uiToast('계산할 데이터가 없습니다. 번호를 생성하거나 CSV를 업로드하세요.', { isErr: true });
     return;
   }
-  // 계산 전 점검: 비율 합 · 점수 범위 · 학번 중복
+  const ratio = gcRatioStatus();
+  if (!ratio.ok) {
+    gcClearResultDom();
+    uiToast(ratio.label, { isErr: true });
+    document.querySelectorAll('[data-oninput="gc:ratio"]')[Math.max(0, ratio.invalid)]?.focus();
+    return;
+  }
   const warns = [];
-  const { e1, e2, perf } = gcState.ratios;
-  const sum = +(gcNum(e1) + gcNum(e2) + gcNum(perf)).toFixed(2);
-  if (sum !== 100) warns.push(`반영 비율의 합이 100%가 아닙니다 (현재 ${sum}%)`);
   const act = gcActiveStudents();
   const badExam = act.reduce((n, st) => n + [st.s1, st.s2].filter(v => gcScoreInvalid(v)).length, 0);
   const pMax = gcPerfMax();
@@ -213,10 +228,11 @@ function gcClearResultDom() {
 function gcUpdateRatioSum() {
   const el = document.getElementById('gcRatioSum');
   if (!el) return;
-  const { e1, e2, perf } = gcState.ratios;
-  const sum = +(gcNum(e1) + gcNum(e2) + gcNum(perf)).toFixed(2);
-  const ok = sum === 100;
-  el.textContent = `합계 ${sum}%`;
+  const { ok, label } = gcRatioStatus();
+  document.querySelectorAll('[data-oninput="gc:ratio"]').forEach(inp => {
+    inp.setAttribute('aria-invalid', String(!validPercent(inp.value)));
+  });
+  el.textContent = label;
   el.className = 'gc-ratio-sum ' + (ok ? 'ok' : 'warn');
 }
 
@@ -358,7 +374,8 @@ function gcRatioField(key, label) {
   return `<div class="eval-field">
     <span class="eval-label">${label}</span>
     <div class="gc-ratio-input-wrap">
-      <input type="number" class="eval-number" min="0" max="100" value="${esc(String(v))}"
+      <input type="number" class="eval-number" min="0" max="100" step="any" required value="${esc(String(v))}"
+        aria-invalid="${!validPercent(v)}" aria-describedby="gcRatioSum"
         aria-label="${label} 반영 비율(%)" data-oninput="gc:ratio" data-args="${esc(JSON.stringify([key]))}">
       <span class="gc-pct">%</span>
     </div>
@@ -471,9 +488,7 @@ function gcResultHtml() {
 }
 
 function renderGradeCalc() {
-  const { e1, e2, perf } = gcState.ratios;
-  const sum = +(gcNum(e1) + gcNum(e2) + gcNum(perf)).toFixed(2);
-  const ok = sum === 100;
+  const { ok, label } = gcRatioStatus();
   return `<div class="gc-wrap plan-page">
     ${pageHead('수업/평가계획', '내신 5등급제 성적 산출기', '반영 비율과 지필·수행 점수로 환산 총점·석차·등급을 상대평가로 산출합니다.')}
     <div class="eval-settings gc-preview">
@@ -493,7 +508,7 @@ function renderGradeCalc() {
         ${gcRatioField('e2', '2차 지필')}
         ${gcRatioField('perf', '수행평가')}
         <div class="eval-field" style="flex-direction:row;align-items:center;gap:6px">
-          <span id="gcRatioSum" class="gc-ratio-sum ${ok ? 'ok' : 'warn'}">합계 ${sum}%</span>
+          <span id="gcRatioSum" aria-live="polite" class="gc-ratio-sum ${ok ? 'ok' : 'warn'}">${label}</span>
         </div>
         <div class="eval-field">
           <span class="eval-label">동점자 처리</span>

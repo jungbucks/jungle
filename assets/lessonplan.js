@@ -53,9 +53,9 @@ function lpNewRow(monthWeek = '') {
 }
 
 // --- Lesson Plan State ---
-// 저장: jungle_lesson_plan = { v:2, slots: { '<과목id>:<학기>': 수업계획 } } (planctx 슬롯 저장소)
+// 저장은 planctx의 과목·학기별 독립 키를 사용한다. 백업은 v2 슬롯 형식을 유지한다.
 // 예전 단일 객체(subjectIdx·semester 포함)는 그 과목·학기 슬롯으로 옮긴다.
-const lpStore = planCtx.slotStore('jungle_lesson_plan', { legacyToSlot: raw => [planCtx.legacyKey(raw), lpMigrate(raw)] });
+const lpStore = planCtx.slotStore('jungle_lesson_plan');
 function lpLoadSlot() {
   const c = planCtx.get();
   const idx = planCtx.subjectIdx(c);
@@ -82,28 +82,20 @@ function lpFormatMW(mw) {
   const p = lpParseWeek(mw);
   return p ? `${p.m}월 ${p.w}주` : (mw || '');
 }
-function lpGenWeeks(semester, startMW, endMW) {
+function lpMonthYear(semester, month, year) {
+  return semester === 2 && month < 8 ? year + 1 : year;
+}
+function lpGenWeeks(semester, startMW, endMW, year = planCtx.get().year) {
   const s = lpParseWeek(startMW), e = lpParseWeek(endMW);
-  // month sequence per semester (wraps Jan after Dec for semester 2)
-  const seq = semester === 2
-    ? [8,9,10,11,12,1,2,3,4,5,6,7]
-    : [1,2,3,4,5,6,7,8,9,10,11,12];
-  if (s && e) {
-    const weeks = [];
-    let on = false, done = false;
-    for (const m of seq) {
-      if (done) break;
-      for (let w = 1; w <= 4; w++) {
-        if (m === s.m && w === s.w) on = true;
-        if (on) weeks.push(m + '/' + w);
-        if (m === e.m && w === e.w) { done = true; break; }
-      }
-    }
-    if (weeks.length) return weeks;
+  if (!s || !e) return [];
+  const weeks = [];
+  for (let i = 0; i < 12; i++) {
+    const m = (i + (semester === 2 ? 7 : 0)) % 12 + 1;
+    const count = planCtx.monthWeeks(lpMonthYear(semester, m, year), m);
+    for (let w = 1; w <= count; w++) weeks.push(m + '/' + w);
   }
-  // fallback to hardcoded defaults
-  const def = LP_SEM_DEFAULTS[semester] || LP_SEM_DEFAULTS[1];
-  return lpGenWeeks(semester, def.startMW, def.endMW);
+  const first = weeks.indexOf(s.m + '/' + s.w), last = weeks.indexOf(e.m + '/' + e.w);
+  return first < 0 || last < first ? [] : weeks.slice(first, last + 1);
 }
 // 성취기준 n개를 수업 행 k개에 순서대로 고르게 나눈다.
 // n ≥ k: 앞 행부터 floor 경계로 묶음(행마다 1개 이상). n < k: 한 성취기준이 여러 주에 걸친다.
@@ -146,7 +138,11 @@ function lpPlanByDomain(counts, k) {
 }
 const ROMAN = ['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ','Ⅷ','Ⅸ','Ⅹ'];
 function lpWeekError(val) {
-  return lpParseWeek(val) ? '' : '1~12월, 1~5주로 입력하세요 (예: 3/1 = 3월 1주)';
+  const week = lpParseWeek(val);
+  if (!week) return '1~12월, 1~5주로 입력하세요 (예: 3/1 = 3월 1주)';
+  const year = lpMonthYear(lessonState.semester, week.m, planCtx.get().year);
+  const count = planCtx.monthWeeks(year, week.m);
+  return week.w > count ? `${year}년 ${week.m}월은 월요일 기준 ${count}주까지입니다.` : '';
 }
 // 입력 중에는 다시 그리지 않고(포커스 유지) 옆의 안내·오류 문구만 바꾼다
 function lpShowWeekNote(which, val) {
@@ -159,13 +155,14 @@ function lpShowWeekNote(which, val) {
 function lpSetStartMW(val) {  lessonState.startMW = val.trim();  lpSave(); lpShowWeekNote('start', val);}
 function lpSetEndMW(val) {  lessonState.endMW = val.trim();  lpSave(); lpShowWeekNote('end', val);}
 async function lpGenerate(withCollected = false) {
-  if (lpWeekError(lessonState.startMW) || lpWeekError(lessonState.endMW)) {
-    uiToast('시작·종료 주차를 확인하세요 (예: 3/1 = 3월 1주).', { isErr: true });
+  const err = lpWeekError(lessonState.startMW) || lpWeekError(lessonState.endMW);
+  const weeks = lpGenWeeks(lessonState.semester, lessonState.startMW, lessonState.endMW);
+  if (!weeks.length) {
+    uiToast(err || '종료 주차가 시작 주차보다 앞섭니다. 학기와 주차를 확인하세요.', { isErr: true });
     return;
   }
   if (lessonState.rows.some(lpRowHasData) &&
     !(await uiConfirm('계획표를 다시 만들면 지금 입력한 내용이 지워집니다. 계속할까요?', { okLabel: '다시 만들기' }))) return;
-  const weeks = lpGenWeeks(lessonState.semester, lessonState.startMW, lessonState.endMW);
   lessonState.rows = weeks.map(mw => lpNewRow(mw));
   delete lessonState.chasiTotal; // 직접 만든 주차는 차시 계산기 기준이 아니다
   lessonState.generated = true;
@@ -473,7 +470,7 @@ function renderLessonPlan() {
   return `<div class="eval-wrap plan-page">
     ${pageHead('수업/평가계획', '수업계획', '성취기준을 주차별로 배치해 학기 수업계획서를 만들고 표로 복사합니다.')}
     <div class="eval-settings">
-      <div class="eval-settings-title">수업계획 설정 <span class="eval-settings-sub">과목·학기는 위 기준을 따릅니다</span></div>
+      <div class="eval-settings-title">수업계획 설정 <span class="eval-settings-sub">주차는 매달 첫 월요일부터 셉니다</span></div>
       ${chasiNote}
       <div class="eval-settings-row lp-settings-row">
         ${weekField('start', '시작 주차', lessonState.startMW)}
@@ -499,7 +496,7 @@ function lpStatus(s = lessonState) {
   return lessons.length && lessons.every(r => r.linkedCodes.length) ? 'done' : 'draft';
 }
 planCtx.provide('lessonStatus', () => lpStatus());
-export const __lpTest = { status: lpStatus, planByDomain: lpPlanByDomain, applyChasi: lpApplyChasi, migrate: lpMigrate, parseWeek: lpParseWeek, formatMW: lpFormatMW, distribute: lpDistribute, copyPlain: lpCopyPlain, copyHtml: lpCopyHtml, state: () => lessonState, setState: s => { lessonState = lpMigrate(s); if (s) lpSave(); } };
+export const __lpTest = { genWeeks: lpGenWeeks, status: lpStatus, planByDomain: lpPlanByDomain, applyChasi: lpApplyChasi, migrate: lpMigrate, parseWeek: lpParseWeek, formatMW: lpFormatMW, distribute: lpDistribute, copyPlain: lpCopyPlain, copyHtml: lpCopyHtml, state: () => lessonState, setState: s => { lessonState = lpMigrate(s); if (s) lpSave(); } };
 
 // ── 이벤트 위임 등록 (인라인 핸들러 대체) ──
 registerActions('click', {

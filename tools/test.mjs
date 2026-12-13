@@ -33,7 +33,7 @@ if (!globalThis.document) {
   globalThis.addEventListener = () => {};
   globalThis.requestAnimationFrame = (cb) => { try { cb(); } catch (e) {} return 1; };
   globalThis.setTimeout = () => 0;
-  globalThis.localStorage = { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); }, removeItem(k) { delete this._d[k]; } };
+  globalThis.localStorage = { _d: {}, get length() { return Object.keys(this._d).length; }, key(i) { return Object.keys(this._d)[i]; }, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); }, removeItem(k) { delete this._d[k]; } };
   globalThis.CSS = { escape: (s) => s };
   globalThis.scrollTo = () => {};
   try { Object.defineProperty(globalThis, 'navigator', { value: { clipboard: { writeText() { return Promise.resolve(); } } }, configurable: true }); } catch (e) {}
@@ -99,6 +99,10 @@ export function runGradeTests() {
   eq('분포 N=4 (등급별 인원)', counts(gradeCums(4)), [0, 1, 2, 1, 0]);
   eq('분포 N=25 (등급별 인원)', counts(gradeCums(25)), [3, 6, 8, 6, 2]); // 문서 예와 일치
 
+  for (const [e1,e2,perf] of [[-10,70,40],[101,0,0],['',60,40],[NaN,60,40],[Infinity,0,0],[30,30,40.001],[30,30,39],['1x',59,40]]) {
+    eq('잘못된 반영 비율 차단 ' + [e1,e2,perf], run([['1','100','0','0']], { e1,e2,perf }, 'mid'), null);
+  }
+  eq('소수 비율 허용', run([['1','100','100','33.34']], { e1:'33.33',e2:33.33,perf:33.34 }, 'mid').rows[0].total, 100);
   // ── ② 수행 무가공 합산 (v2 핵심 회귀 — 구버그: 수행에 비율 곱해 76) ──
   {
     const r = run([['1', '100', '100', '40']], { e1: 30, e2: 30, perf: 40 }, 'mid');
@@ -388,6 +392,14 @@ export function runLessonTests() {
   eq('옛 필드 제거', 'method' in m.rows[0] || 'evalMethod' in m.rows[0], false);
   eq('두 번 돌려도 같음', JSON.stringify(migrate(structuredClone(m))), JSON.stringify(m));
   eq('startMW 없는 초기화 상태 복구', migrate({ subjectIdx: 1, semester: 2, generated: false, rows: [] }).startMW, '8/2');
+  const gen = __lpTest.genWeeks;
+  eq('월요일 5개인 달', gen(1,'3/1','3/5',2026), ['3/1','3/2','3/3','3/4','3/5']);
+  eq('5주에서 다음 달', gen(1,'3월 5주','4/1',2026), ['3/5','4/1']);
+  eq('없는 주차', gen(1,'4/1','4/5',2026), []);
+  eq('역순', gen(1,'6/1','4/1',2026), []);
+  eq('2학기 연도 경계', gen(2,'12/4','1/2',2026), ['12/4','1/1','1/2']);
+  eq('이듬해의 1월 5주차', gen(2,'1/4','1/5',2027), ['1/4','1/5']);
+  eq('1학기 연도 경계 거부', gen(1,'12/4','1/2',2026), []);
   // 주차: '3/1'·'3월 1주' 모두, 범위 밖 거부
   eq('3/1', parseWeek('3/1'), { m: 3, w: 1 });
   eq('3월 1주', parseWeek('3월 1주'), { m: 3, w: 1 });
@@ -435,6 +447,7 @@ export function runPlanLinkTests() {
   Object.assign(ch.state, { year: 2026, semester: 1, startDate: '2026-03-03', endDate: '2026-07-11', days: [1, 0, 1, 0, 0],
     exceptions: [{ id: 1, label: '1차 고사', start: '2026-04-20', end: '2026-04-24' }, { id: 2, label: '2차 고사', start: '2026-06-29', end: '2026-07-03' }] });
   const plan = ch.weekPlan();
+  eq('수업계획과 차시 계산기의 주차 일치', __lpTest.genWeeks(1,'3/1','7/1',2026), plan.weeks.map(w => w.mw));
   eq('정기시험 주 2개', plan.weeks.filter(w => w.kind === 'exam').map(w => w.mw), ['4/3', '6/5']);
   eq('시험 주 차시 0', plan.weeks.filter(w => w.kind === 'exam').map(w => w.hours), [0, 0]);
   eq('주별 차시 합 = 총 차시', plan.total, ch.calc().total);

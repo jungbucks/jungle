@@ -70,6 +70,29 @@ function nestedInteractive(screen) {
 
 export const RULES = [
   {
+    id: 'storage-recovery',
+    왜: '공간 부족이나 같은 계획의 동시 수정으로 저장하지 못했을 때, 화면을 옮겨도 수정본 백업과 재시도를 찾을 수 있어야 한다.',
+    대상: 'homeShell',
+    검사: s => {
+      const banner = s.html.match(/<div id="storageWarning"[^>]*>[\s\S]*?<\/div>/)?.[0] || '';
+      return ['role="alert"', 'id="storageMessage"', 'data-onclick="backup:recover"', 'data-onclick="backup:retry"']
+        .every(part => banner.includes(part)) ? null : '저장 실패 경고 또는 복구 동작이 없다';
+    },
+    가짜: { html: '<div id="storageWarning" role="alert"><p id="storageMessage"></p><button data-onclick="backup:retry"></button></div>', meta: {} },
+  },
+  {
+    id: 'invalid-ratio-feedback',
+    왜: '합계가 100이어도 음수 비율이나 복구 중인 빈 비율은 잘못된 입력이다. 해당 칸과 안내를 연결해야 한다.',
+    대상: 'invalidRatio',
+    검사: s => {
+      const field = [...s.html.matchAll(/<input\b([^>]*)>/g)].find(m => attribute(m[1], 'data-oninput') === s.meta.action);
+      const note = field && attribute(field[1], 'aria-describedby');
+      return note && s.html.includes('id="' + note + '"') && attribute(field[1], 'aria-invalid') === 'true'
+        ? null : '잘못된 비율의 표시 또는 오류 안내가 없다';
+    },
+    가짜: { html: '<input data-oninput="gc:ratio" value="-10" min="0"><span>합계 100%</span>', meta: { action: 'gc:ratio' } },
+  },
+  {
     id: 'restored-data-is-text',
     왜: '백업/저장소의 숫자 자리에도 HTML이 들어올 수 있다. 복원 검증과 별개로 렌더러가 태그를 만들지 않아야 한다.',
     대상: 'securityRender',

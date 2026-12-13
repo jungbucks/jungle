@@ -337,13 +337,18 @@ export function loadState(key, def) {
   return def;
 }
 
+const isDecimal = v => typeof v === 'number' || (typeof v === 'string' && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(v));
+export function validPercent(v) {
+  return isDecimal(v) && Number.isFinite(+v) && +v >= 0 && +v <= 100;
+}
+
 // 백업과 기존 저장소가 같은 검증 경계를 쓴다. 손상된 원본은 자동 삭제하지 않는다.
 // 문자열은 HTML을 포함할 수 있다(수업 내용/코드). 출력 시 esc로 처리한다.
 export function validStoredState(key, value) {
   const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
   const str = v => typeof v === 'string' && v.length <= 100000;
   const bool = v => typeof v === 'boolean';
-  const num = v => (typeof v === 'number' || (typeof v === 'string' && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(v))) && Number.isFinite(+v) && +v >= 0 && +v <= 1000000;
+  const num = v => isDecimal(v) && Number.isFinite(+v) && +v >= 0 && +v <= 1000000;
   const optionalNum = v => v === '' || v === null || num(v);
   const date = v => v === '' || (typeof v === 'string' && /^(19\d\d|20\d\d|21\d\d|2200)-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)));
   const list = check => v => Array.isArray(v) && v.length <= 10000 && v.every(check);
@@ -354,7 +359,7 @@ export function validStoredState(key, value) {
     (Object.keys(v).length <= 10000 && Object.entries(v).every(([k, x]) => !['__proto__','constructor','prototype'].includes(k) && safeTree(x, depth + 1))));
   if (!safeTree(value)) return false;
   const row = required({num:num,topic:str,stds:strings,std:str,level:v=>['상','중','하'].includes(v),score:optionalNum}, []);
-  const evalItem = required({type:v=>['exam','perf'].includes(v),name:str,ratio:optionalNum,scoreChoice:optionalNum,scoreEssay:optionalNum,linkedCodes:strings,elements:str,period:str,isEssay:bool}, ['type','name']);
+  const evalItem = required({type:v=>['exam','perf'].includes(v),name:str,ratio:v=>v===''||v===null||validPercent(v),scoreChoice:optionalNum,scoreEssay:optionalNum,linkedCodes:strings,elements:str,period:str,isEssay:bool}, ['type','name']);
   const lessonRow = shape({monthWeek:str,kind:v=>['lesson','exam','event','vacation'].includes(v),domain:str,linkedCodes:strings,content:str,methods:strings,evalMethods:strings,method:str,evalMethod:str,mixedDomains:strings,hours:optionalNum});
   const rubricRow = required({code:str,baseText:str,rows:list(required({score:optionalNum,text:str},['score','text']))}, ['code','rows']);
   const common = {subjectIdx:num,semester:v=>v===1||v===2,generated:bool};
@@ -373,15 +378,88 @@ export function validStoredState(key, value) {
       Object.entries(value.slots).every(([k, v]) => /^[\w-]+:[12]$/.test(k) && schema(v));
   }
   if (key === 'jungle_collected' || key === 'collected') return list(required({code:str,text:str,sid:str},['code','text','sid']))(value);
-  if (key === 'jungle_gradecalc') return shape({ratios:required({e1:num,e2:num,perf:num},['e1','e2','perf']),tieMode:v=>['mid','eq'].includes(v),students:list(shape({}))})(value);
+  if (key === 'jungle_gradecalc') return shape({ratios:required({e1:validPercent,e2:validPercent,perf:validPercent},['e1','e2','perf']),tieMode:v=>['mid','eq'].includes(v),students:list(shape({}))})(value);
   if (key === 'jungle_plan_ctx') return required({year:v=>num(v)&&+v>=1900&&+v<=2200,semester:v=>v===1||v===2,subjectId:str},['year','semester','subjectId'])(value);
   if (key === 'jungle_backup_nag') return shape({since:str,dismissedAt:str})(value);
   return true;
 }
 
-export function saveState(key, val) {
-  try { localStorage.setItem(key, JSON.stringify(val)); } catch(e) {}
+// 한 과목에 잘못된 옛 비율이 있어도 나머지 평가명·기준은 살린다.
+// 원본은 건드리지 않고 잘못된 숫자만 빈칸으로 돌려 교사가 확인하게 한다.
+export function readableSlot(key, slot) {
+  if (slot == null || Object.hasOwn(slot, 'slots')) return null;
+  if (validStoredState(key, slot)) return slot;
+  if (key !== 'jungle_evalplan' || !Array.isArray(slot.items)) return null;
+  const items = slot.items.map(it => isDecimal(it?.ratio) && !validPercent(it.ratio) ? { ...it, ratio: '' } : it);
+  const recovered = { ...slot, items };
+  return validStoredState(key, recovered) ? recovered : null;
 }
+
+// 한 탭의 미저장 변경만 관리한다. 비동기 잠금 대기 중에도 백업·탭 이동에서 최신 입력을 쓴다.
+const pending = new Map();
+const unreadable = new Set();
+export function pendingChanges() { return [...pending.values()]; }
+export function markUnreadable(id, failed) {
+  if (failed === unreadable.has(id)) return;
+  if (failed) unreadable.add(id); else unreadable.delete(id);
+  showStorageWarning();
+}
+function showStorageWarning() {
+  const banner = document.getElementById('storageWarning');
+  if (!banner) return;
+  const errors = pendingChanges().map(c => c.error).filter(Boolean);
+  const reason = errors.includes('conflict') ? '다른 탭에서 같은 계획을 변경했습니다.'
+    : errors.includes('invalid') ? '저장할 수 없는 값이 있습니다. 입력 내용을 확인하세요.'
+    : unreadable.size ? '일부 계획을 읽지 못해 원본을 보호하고 있습니다.'
+    : errors.length ? '저장 공간이나 브라우저 권한을 확인하세요.' : '';
+  banner.hidden = !reason;
+  if (!reason) return;
+  const msg = document.getElementById('storageMessage');
+  const retry = document.getElementById('storageRetry');
+  if (retry) retry.hidden = !errors.includes('storage');
+  const text = reason + (errors.length ? ' 이 탭의 수정본은 저장되지 않았습니다. 새로고침 전에 백업하세요.' : ' 백업 파일에 원본을 함께 담습니다.');
+  if (msg && msg.textContent !== text) msg.textContent = text;
+}
+export function retrySaves() {
+  for (const change of pendingChanges()) if (change.error) persistChange(change);
+}
+export function persistChange(change, conflict = false) {
+  const { key, slot } = change;
+  const id = slot ? key + '/' + slot : key;
+  pending.set(id, change);
+  function fail(error) {
+    if (pending.get(id) === change) {
+      change.error = error === 'conflict' || error === 'invalid' ? error : 'storage';
+      showStorageWarning();
+    }
+    return false;
+  }
+  if (conflict) return fail('conflict');
+  function commit() {
+    if (pending.get(id) !== change) return false; // 잠금 대기 중 더 최근 입력이 왔다
+    try {
+      const error = change.check?.();
+      if (error) return fail(error);
+      localStorage.setItem(id, change.json);
+      change.saved?.();
+      pending.delete(id);
+      showStorageWarning();
+      return true;
+    } catch (e) { return fail(e); }
+  }
+  // 같은 계획의 읽기·비교·쓰기를 탭 간 직렬화한다.
+  if (slot && window.navigator?.locks) {
+    try { return window.navigator.locks.request(key, commit).catch(fail); }
+    catch (e) { return fail(e); }
+  }
+  return commit();
+}
+export function saveState(key, val) {
+  return persistChange({ key, json: JSON.stringify(val) });
+}
+window.addEventListener('beforeunload', e => {
+  if (pending.size) { e.preventDefault(); e.returnValue = ''; }
+});
 
 export function getAchvKey(subjId, domainName) {
   return subjId === 'high' ? domainName + '_고' : subjId === 'cs' ? domainName + '_cs' : domainName;

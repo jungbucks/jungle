@@ -47,7 +47,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>">
 <link rel="manifest" href="manifest.json">
 <script src="assets/theme-init.js"></script>
-<link rel="stylesheet" href="assets/style.css?v=jungle-v101">
+<link rel="stylesheet" href="assets/style.css?v=jungle-v102">
 <link rel="license" href="https://creativecommons.org/licenses/by-nc/4.0/">
 </head>
 <body>
@@ -364,7 +364,14 @@ SOFTWARE.
 </div>
 
 <!-- 평가계획 요약 패널 -->
-<div id="evalSumPanel" class="eval-sum-panel"></div>
+<div class="plan-notices">
+  <div id="evalSumPanel" class="eval-sum-panel"></div>
+  <div id="storageWarning" class="backup-nag" role="alert" hidden>
+    <p id="storageMessage"></p>
+    <button type="button" class="pbtn pri" data-onclick="backup:recover">수정본 백업</button>
+    <button type="button" id="storageRetry" class="pbtn sec" data-onclick="backup:retry">다시 저장</button>
+  </div>
+</div>
 
 <div class="nav-overlay" id="navOverlay"></div>
 <div class="nav-drawer" id="navDrawer" role="navigation" aria-label="모바일 메뉴">
