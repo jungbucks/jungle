@@ -1,4 +1,4 @@
-const CACHE = 'jungle-v100';
+const CACHE = 'jungle-v101';
 
 const ASSETS = [
   './',
@@ -31,7 +31,7 @@ const ASSETS = [
   './assets/backup.js',
   './assets/searchfx.js',
   './images/jungle.png',
-  './images/hero-jungle.webp',
+  './images/hero-jungle.svg',
   './images/icon.svg',
   './images/icon-192.png',
   './images/icon-512.png',

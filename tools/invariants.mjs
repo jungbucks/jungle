@@ -162,7 +162,7 @@ export const RULES = [
   },
   {
     id: 'home-cover-svg-safe-fallback-size',
-    왜: '홈 히어로 그림(2026-10부터 webp <img>, 그 전엔 SVG)은 새 HTML과 이전 CSS가 잠시 섞여도 원본 크기로 커지지 않아야 한다.',
+    왜: '홈 히어로 그림은 새 HTML과 이전 CSS가 잠시 섞여도 원본 크기로 커지지 않아야 한다.',
     대상: 'homeShell',
     검사: s => {
       const svg = [...s.html.matchAll(/<(?:svg|img)\b([^>]*)>/gi)]

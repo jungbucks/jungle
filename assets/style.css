@@ -105,8 +105,11 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 /* SUBTAB BAR */
 /* 가로로 넘치는 서브탭: 스크롤은 안쪽(.subtab-bar-inner)이 맡고, 바깥 상자(.subtab-box)가 양 끝 페이드+화살표를 얹는다.
    .can-prev/.can-next는 app.js updateSubtabArrows()가 스크롤 위치로 켠다(더 볼 탭이 있는 쪽에만 보임). */
-.subtab-bar{background:var(--g50);border-bottom:1px solid var(--g200);position:sticky;top:58px;z-index:99;visibility:hidden}
-.subtab-bar.visible{visibility:visible}
+.subtab-bar{background:var(--g50);border-bottom:1px solid var(--g200);position:sticky;top:58px;z-index:99;display:none}
+.subtab-bar.visible{display:block}
+/* 자료실 네 화면은 헤더 바로 아래에서 시작한다. 페이지 안쪽 교과서 탭 등은 그대로 유지. */
+.subtab-bar:not(.visible) ~ .main .ov-head{padding-top:20px}
+@media(max-width:760px){.subtab-bar:not(.visible) ~ .main .ov-head{padding-top:16px}}
 .subtab-box{position:relative;max-width:1200px;margin:0 auto}
 .subtab-bar-inner{padding:0 20px;display:flex;gap:0;height:40px;overflow-x:auto;scrollbar-width:none}
 .subtab-bar-inner::-webkit-scrollbar{display:none}
@@ -1949,7 +1952,13 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
 .home-cover .hero-wordmark{font-size:clamp(76px,8vw,116px);letter-spacing:-.07em;font-weight:800;line-height:1;color:var(--brand)}
 .cover-period{color:var(--curr)}
 .home-cover .hero-sub{padding:0;margin:12px 0 20px;font-size:clamp(21px,2.2vw,28px);font-weight:500;line-height:1.5;letter-spacing:-.03em;color:var(--g800)}
-.cover-tree{position:absolute;right:8px;top:12px;width:44%;height:360px;object-fit:contain;pointer-events:none}
+.cover-tree{pointer-events:none;object-fit:contain}
+/* 제목부터 업무 바로가기까지의 실제 높이만 사용해 최근 작업과 그림이 겹치지 않는다. */
+@media(min-width:761px){
+  .home-cover:has(.home-mode) .home-hero-brand{display:contents}
+  .home-cover .cover-copy{grid-column:1;grid-row:1}
+  .cover-tree{position:absolute;inset:0;grid-column:2/3;grid-row:1/4;width:100%;height:100%}
+}
 .home-cover .search-wrap.home-mode{grid-column:1;grid-row:2;margin:0;padding:0;width:100%;max-width:none;align-self:start}
 .home-cover .search-wrap.home-mode .search-input{min-width:0;width:100%;font-family:inherit;padding:18px 44px 18px 48px;border-radius:12px;border-color:var(--brand-line);background:var(--surface);box-shadow:0 8px 24px -16px var(--brand);font-size:16px}
 .home-cover .search-wrap.home-mode .search-icon{left:18px;top:50%}
@@ -1973,15 +1982,15 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
 .home-card .home-card-desc{padding-left:15px;font-size:13px;line-height:1.5;color:var(--g600)}
 @media(max-width:760px){
 .home-cover:has(.home-mode){grid-template-columns:minmax(0,1fr);padding:20px 20px 20px;margin:0;min-height:0;gap:0}
-.home-cover .hero-wordmark{font-size:76px}
-.home-cover .hero-sub{font-size:21px;margin:12px 0 16px}
-.cover-tree{right:8px;top:24px;width:48px;height:48px;opacity:.85}
+  .home-cover .hero-wordmark{font-size:min(17vw,76px)}
+  .home-cover .hero-sub{font-size:clamp(15px,4.6vw,21px);line-height:1.55;margin:12px 0 16px;word-break:keep-all;text-wrap:balance}
+  .cover-tree{position:absolute;right:20px;top:22px;width:min(19vw,86px);height:min(16vw,72px)}
 .home-nav-section{grid-template-columns:1fr;gap:0;padding:12px 0}
 .home-nav-label{padding:8px 0}
 .home-card-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .home-card{padding:10px 12px}
 }
-@media(min-width:761px) and (max-width:1000px){.home-cover:has(.home-mode){column-gap:24px;grid-template-columns:minmax(0,1fr) minmax(260px,.7fr)}.cover-tree{width:40%;height:300px}.home-cover .hero-wordmark{font-size:88px}}
+@media(min-width:761px) and (max-width:1000px){.home-cover:has(.home-mode){column-gap:24px;grid-template-columns:minmax(0,1fr) minmax(260px,.7fr)}.home-cover .hero-wordmark{font-size:88px}}
 
 [data-theme="dark"] .home-cover .search-wrap.home-mode .search-input{background:var(--g100);color:var(--g800)}
 
@@ -2150,6 +2159,9 @@ body:has(.home-guide-modal[open]){overflow:hidden}
 .home-cover-tools .cover-guide{gap:6px;min-height:40px;padding:8px 14px;border:1px solid var(--g300);border-radius:8px;background:var(--surface);color:var(--g800);font-weight:600}
 .home-cover-tools .cover-guide svg{width:16px;height:16px;flex-shrink:0;color:var(--brand)}
 .home-cover-tools .cover-guide:hover{border-color:var(--brand);color:var(--brand-dark);text-decoration:none;background:var(--brand-soft)}
+@media(max-width:360px){
+  .cover-examples button,.cover-assist .cover-guide{padding-inline:7px}
+}
 .home-guide-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
 .home-guide-links{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
 .home-guide-links a{color:var(--brand-dark);font-weight:600;text-underline-offset:3px}
@@ -2159,7 +2171,6 @@ body:has(.home-guide-modal[open]){overflow:hidden}
   .home-cover:has(.home-mode){padding-top:16px;padding-bottom:16px}
   .home-cover .hero-wordmark{font-size:80px}
   .home-cover .hero-sub{font-size:20px;margin:8px 0 14px}
-  .cover-tree{height:240px;width:34%;top:8px}
   .home-nav-section{padding:14px 0}
 }
 

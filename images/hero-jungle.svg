@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 466" role="img" aria-labelledby="title">
+  <title id="title">정글 · 펼친 책 속 코드 창에 앉은 큰부리새</title>
+  <style>
+    :root {
+      --ink:#103e36; --dark:#0b3532; --pine:#14644e; --leaf:#298965;
+      --mint:#68b68a; --bud:#aed578; --paper:#fff9e6; --shade:#dce8bd;
+      --orange:#f27b35; --gold:#ffbe43; --red:#cd4a26;
+    }
+    .line{fill:none;stroke-linecap:round;stroke-linejoin:round}
+    .mini{display:none}
+    @media (max-width:160px){.scene{display:none}.mini{display:inline}}
+    @media (prefers-color-scheme:dark){
+      :root{--ink:#165c4d;--pine:#218061;--leaf:#38a478;--mint:#77c79b;--paper:#fff5d7}
+    }
+  </style>
+  <defs>
+    <pattern id="dots" patternUnits="userSpaceOnUse" width="7" height="7">
+      <circle cx="2" cy="2" r="1.25" fill="var(--dark)"/>
+    </pattern>
+    <path id="star" d="M0-19Q2-2 16 0Q2 2 0 19Q-2 2-16 0Q-2-2 0-19Z"/>
+    <g id="frond">
+      <path class="line" stroke="var(--ink)" stroke-width="4" d="M0 0Q-5-98 24-194"/>
+      <path fill="var(--leaf)" d="M19-173Q6-209 37-226Q39-194 19-173ZM13-145Q-19-163-12-200Q14-182 13-145ZM7-114Q-34-125-38-164Q-6-156 7-114ZM2-79Q-42-88-56-129Q-18-121 2-79ZM0-39Q-35-46-56-87Q-16-79 0-39Z"/>
+      <path fill="var(--mint)" d="M16-159Q29-188 60-187Q49-161 16-159ZM9-129Q27-164 65-156Q44-132 9-129ZM4-96Q27-130 66-119Q42-93 4-96ZM1-59Q22-96 59-86Q43-59 1-59Z"/>
+    </g>
+    <!-- 잎맥은 줄기에서 갈라져 나온다. -->
+    <g id="split-leaf">
+      <path fill="var(--leaf)" d="M1 0Q-24 7-46-19L-23-23Q-66-27-73-69L-34-58Q-80-85-79-130L-47-105Q-80-151-61-212Q-8-198 8-156L-4-183Q42-163 44-108L18-127Q55-86 43-60L20-73Q38-48 20-15Z"/>
+      <path fill="var(--pine)" d="M1 0Q-24 7-46-19L-23-23Q-66-27-73-69L-34-58Q-80-85-79-130L-47-105Q-80-151-61-212Q-1-101 1 0Z"/>
+      <path class="line" stroke="var(--bud)" stroke-width="3.5" d="M2 18Q-5-111-55-194M-7-47L-41-52M-15-82L-50-97M-7-47L13-84M-22-113L-5-139"/>
+      <path fill="url(#dots)" opacity=".48" d="M1 0Q-24 7-46-19L-23-23Q-66-27-73-69Q-19-59 1 0Z"/>
+    </g>
+    <g id="bird">
+      <!-- 꼬리와 몸 -->
+      <path fill="var(--dark)" d="M406 93C465 98 490 205 555 233C519 252 457 215 417 166L392 125Z"/>
+      <path fill="var(--pine)" d="M423 125Q466 188 532 223Q488 224 419 159Z"/>
+      <path class="line" stroke="var(--orange)" stroke-width="8" d="M358 143l-1 32m33-37-5 37"/>
+      <path fill="var(--dark)" d="M301 67C302 28 334 8 371 12C411 16 427 44 434 73C441 101 458 130 476 150L430 148C401 177 342 174 318 131C307 112 300 88 301 67Z"/>
+      <path fill="var(--paper)" d="M305 76C306 48 322 33 346 33C368 33 381 48 389 65C369 73 368 92 372 108C377 131 391 146 408 155C371 173 320 154 309 113Z"/>
+      <path fill="var(--shade)" d="M318 116Q347 147 388 138L408 155Q348 176 318 116Z"/>
+      <!-- 날개 -->
+      <path fill="var(--pine)" d="M387 99C372 58 420 49 440 85C455 113 466 139 489 154C447 166 398 144 387 99Z"/>
+      <path fill="var(--leaf)" d="M388 101C369 61 421 46 442 91L460 126Q421 125 388 101Z"/>
+      <path class="line" stroke="var(--mint)" stroke-width="4" d="M397 85q7 13 18 17m-3-23q8 14 19 18m-13 21q8 8 18 11"/>
+      <path fill="url(#dots)" opacity=".55" d="M387 98Q420 129 460 126L481 151Q405 152 387 98Z"/>
+      <!-- 눈과 부리 -->
+      <circle cx="350" cy="62" r="15.8" fill="var(--gold)"/>
+      <circle cx="350" cy="62" r="11.6" fill="var(--dark)"/>
+      <circle cx="346.5" cy="58" r="3.6" fill="var(--paper)"/>
+      <path fill="var(--orange)" d="M314 45Q323 68 315 96Q263 87 216 100L190 112C184 57 245 26 314 45Z"/>
+      <path fill="var(--gold)" d="M314 45Q321 59 319 72C257 61 223 70 190 108C188 55 244 27 314 45Z"/>
+      <path fill="var(--red)" d="M216 100Q260 77 318 81L315 96Q263 87 216 100Z"/>
+      <path fill="var(--dark)" d="M225 53C218 70 220 85 228 97Q207 103 190 118C184 87 198 65 225 53Z"/>
+      <path class="line" stroke="var(--paper)" stroke-width="5" d="M248 52q17-4 35-2" opacity=".8"/>
+    </g>
+  </defs>
+  <g class="scene">
+    <!-- 1. 책에서 자라난 정글 -->
+    <ellipse cx="340" cy="427" rx="291" ry="13" fill="var(--ink)" opacity=".12"/>
+    <path fill="var(--shade)" opacity=".66" d="M108 336C96 176 245 112 324 146C431 50 597 173 569 322Z"/>
+    <use href="#frond" transform="translate(247 280) rotate(-32) scale(.93)"/>
+    <path fill="var(--bud)" d="M198 281Q112 253 119 83Q239 147 198 281Z"/>
+    <path fill="var(--mint)" d="M198 281Q112 253 119 83Q171 156 198 281Z"/>
+    <path class="line" stroke="var(--pine)" stroke-width="4" d="M200 308Q185 204 132 109M177 208l-32-21M158 162l2-24"/>
+    <use href="#split-leaf" transform="translate(198 328) rotate(-31) scale(1.03)"/>
+    <path class="line" stroke="var(--leaf)" stroke-width="5" d="M179 344Q76 237 48 287C29 320 78 324 79 301Q79 291 69 292"/>
+    <use href="#frond" transform="translate(473 302) rotate(14) scale(-1.04 1.11)"/>
+    <path fill="var(--bud)" d="M485 304Q465 139 590 78Q602 134 563 167L588 154Q578 193 549 208L563 205Q539 273 485 304Z"/>
+    <path fill="var(--mint)" d="M485 304Q465 139 590 78Q526 158 485 304Z"/>
+    <path class="line" stroke="var(--pine)" stroke-width="4" d="M484 313Q515 190 577 101M544 154l-2-26m-18 69 30-12"/>
+    <use href="#split-leaf" transform="translate(482 343) rotate(33) scale(-.93 .93)"/>
+    <use href="#frond" transform="translate(487 354) rotate(60) scale(.68)"/>
+    <!-- 2. 양장 제본과 접힌 종이 -->
+    <path fill="var(--dark)" d="M87 317L285 325L339 342L395 319L593 316L633 410Q636 420 624 420H372Q340 447 309 420H52Q43 420 47 410Z"/>
+    <path fill="var(--leaf)" d="M91 321L271 335L339 361L435 326L589 320L625 406Q628 412 619 412H366Q343 434 314 412H58Q50 412 55 404Z"/>
+    <path fill="var(--shade)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round" d="M105 313Q248 286 339 350Q449 288 578 314L612 397Q443 380 340 415Q238 380 69 397Z"/>
+    <path fill="var(--paper)" d="M106 310Q252 282 339 351Q449 281 576 312L603 384Q446 370 340 407Q237 370 78 384Z"/>
+    <path class="line" stroke="var(--mint)" stroke-width="2.5" d="M92 390Q220 379 303 399M587 390Q459 380 376 399"/>
+    <path fill="var(--paper)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round" d="M339 408Q259 353 85 373L116 301Q250 275 339 350Q429 275 566 301L594 373Q423 353 339 408Z"/>
+    <path fill="var(--shade)" d="M339 353Q257 296 167 312L108 360Q259 339 339 405Q431 344 570 360L508 313Q412 303 339 353Z"/>
+    <path class="line" stroke="var(--ink)" stroke-width="3.5" d="M339 352V407"/>
+    <path fill="var(--orange)" stroke="var(--red)" stroke-width="2" d="M481 364q23-3 41-2l17 88-20-10-18 15Z"/>
+    <path fill="var(--red)" d="M481 364q22-3 41-2l2 10-40 3Z"/>
+    <!-- 3. 코드 편집기 -->
+    <g stroke-linejoin="round">
+      <rect x="193" y="181" width="250" height="163" rx="18" fill="var(--pine)" stroke="var(--dark)" stroke-width="5"/>
+      <rect x="185" y="174" width="250" height="163" rx="16" fill="var(--dark)" stroke="var(--dark)" stroke-width="5"/>
+      <path fill="var(--mint)" d="M187 204V190Q187 176 201 176H419Q433 176 433 190V204Z"/>
+      <circle cx="206" cy="190" r="5" fill="var(--dark)"/>
+      <circle cx="223" cy="190" r="5" fill="var(--dark)"/>
+      <circle cx="240" cy="190" r="5" fill="var(--dark)"/>
+      <path class="line" d="M275 242L241 269 275 295M353 242L387 269 353 295" stroke="var(--paper)" stroke-width="13"/>
+      <path class="line" d="M326 231L302 306" stroke="var(--gold)" stroke-width="13"/>
+    </g>
+    <!-- 4. 문서 앞쪽의 잎, 새순, 열매 -->
+    <g>
+      <path fill="var(--pine)" d="M198 344Q145 287 149 230Q217 262 198 344Z"/>
+      <path fill="var(--leaf)" d="M195 346Q124 358 94 286Q162 279 195 346Z"/>
+      <path class="line" stroke="var(--bud)" stroke-width="3" d="M187 338Q160 308 113 294M191 324Q184 293 161 255"/>
+      <path fill="var(--mint)" d="M183 346Q144 364 114 334Q150 317 183 346ZM191 345Q180 317 221 291Q230 332 191 345Z"/>
+      <path fill="var(--orange)" d="M140 301Q133 272 117 263Q106 289 140 301Z"/>
+      <circle cx="119" cy="259" r="7" fill="var(--gold)"/>
+      <path fill="var(--ink)" d="M412 352Q398 289 482 238Q491 269 463 290L484 282Q472 314 446 326L466 324Q448 350 412 352Z"/>
+      <path class="line" stroke="var(--mint)" stroke-width="3.5" d="M410 357Q433 296 467 259"/>
+      <path fill="var(--leaf)" d="M430 347Q480 266 563 288Q552 312 518 316L537 319Q502 356 430 347Z"/>
+      <path fill="var(--bud)" d="M432 347Q474 314 515 341Q481 366 432 347Z"/>
+      <path class="line" stroke="var(--pine)" stroke-width="5" d="M468 320Q482 282 510 261M494 275l-2-22m-10 43 44-12"/>
+      <circle cx="494" cy="252" r="10" fill="var(--orange)"/><circle cx="515" cy="262" r="11" fill="var(--gold)"/><circle cx="528" cy="283" r="9" fill="var(--orange)"/>
+    </g>
+    <use href="#bird"/>
+    <path class="line" stroke="var(--orange)" stroke-width="7" d="M346 184q0-12 11-12t11 12M374 184q0-12 11-12t11 12"/>
+    <g fill="var(--gold)">
+      <use href="#star" x="81" y="108"/>
+      <use href="#star" x="453" y="36"/>
+      <use href="#star" x="609" y="271"/>
+    </g>
+    <g fill="var(--mint)">
+      <use href="#star" transform="translate(64 134) scale(.55)"/>
+      <use href="#star" transform="translate(478 20) scale(.6)"/>
+      <circle cx="35" cy="227" r="6"/><circle cx="620" cy="142" r="5"/><circle cx="150" cy="50" r="6"/>
+    </g>
+  </g>
+  <!-- 작은 화면에서는 부리와 눈이 읽히도록 같은 새만 확대한다. -->
+  <g class="mini">
+    <path fill="var(--mint)" d="M337 366Q292 146 64 138Q114 348 337 366Z"/>
+    <use href="#bird" transform="translate(-266 53) scale(1.62)"/>
+    <path class="line" stroke="var(--pine)" stroke-width="22" d="M154 338h283"/>
+    <path class="line" stroke="var(--orange)" stroke-width="13" d="M295 349q0-17 17-17t17 17M344 349q0-17 17-17t17 17"/>
+  </g>
+</svg>

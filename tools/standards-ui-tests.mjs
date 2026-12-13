@@ -10,7 +10,7 @@ let pw;
 for (const name of [process.env.JUNGLE_PLAYWRIGHT,'playwright',join(homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright')].filter(Boolean)) {try {pw=require(name);break;} catch {}}
 if(!pw) throw Error('Playwright 필요: tools/README.md 참조');
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const server=createServer(async(req,res)=>{try{const name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(name.split('/').some(p=>p.startsWith('.')))throw Error('private');const file=resolve(root,'.'+(name==='/'?'/index.html':name));if(!file.startsWith(root+sep))throw Error('path');const data=await readFile(file);res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.html':'text/html'})[extname(file)]||'application/octet-stream');res.end(data);}catch{res.writeHead(404).end();}});
+const server=createServer(async(req,res)=>{try{const name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(name.split('/').some(p=>p.startsWith('.')))throw Error('private');const file=resolve(root,'.'+(name==='/'?'/index.html':name));if(!file.startsWith(root+sep))throw Error('path');const data=await readFile(file);res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.woff2':'font/woff2'})[extname(file)]||'application/octet-stream');res.end(data);}catch{res.writeHead(404).end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 let browser;
 try {
@@ -21,6 +21,13 @@ try {
   const page=await context.newPage(), errors=[];page.on('pageerror',e=>errors.push(e.message));
   const base='http://127.0.0.1:'+server.address().port;
   await page.goto(base);
+  await page.evaluate(async()=>{await document.fonts.ready;await document.querySelector('.cover-tree').decode();});
+  assert.ok(await page.evaluate(()=>{
+   const box=s=>document.querySelector(s).getBoundingClientRect();
+   const art=box('.cover-tree'), word=box('.hero-wordmark'), search=box('#searchInput');
+   return art.width>0 && art.height>0 && word.right<=art.left &&
+     (art.bottom<=search.top || search.right<=art.left) && box('#subtabBar').height===0;
+  }),'홈 그림은 로고와 검색창을 가리지 않는다');
   const quick=page.locator('.home-quick button, .cover-lucky');
   assert.equal(await quick.count(),5);
   const iconMotions=button=>button.evaluate(el=>el.querySelector('.ki').getAnimations({subtree:true}).length);
@@ -116,6 +123,16 @@ try {
   assert.equal(await iconMotions(save),1);
   assert.ok(download.suggestedFilename().endsWith('_성취기준.txt'));
   assert.ok((await readFile(await download.path(),'utf8')).includes(code));
+  assert.equal((await page.locator('#subtabBar').boundingBox()).height,41);
+  // 화면 전환 중의 translateY를 제외하고 고정된 여백을 잰다.
+  await page.emulateMedia({reducedMotion:'reduce'});
+  for(const id of ['textbook','fav','swrec','appstore']){
+   await page.goto(base+'/#'+id);
+   await page.locator('#main .ov-eyebrow').first().waitFor();
+   assert.equal(await page.locator('#subtabBar').isVisible(),false);
+   const gap=await page.evaluate(()=>document.querySelector('#main .ov-eyebrow').getBoundingClientRect().top-document.querySelector('.header').getBoundingClientRect().bottom);
+   assert.equal(Math.round(gap),width<=760?16:20,id+' 상단 여백');
+  }
   assert.deepEqual(errors,[]);console.log(width+'px: 검색 범위·홈/과목 기본값·해설 키보드·담기 이름·복사 실패/성공·넘침 PASS');await context.close();
  }
 } finally {await browser?.close();server.close();}
