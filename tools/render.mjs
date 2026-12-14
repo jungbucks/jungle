@@ -13,7 +13,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const assetsDir = join(root, 'assets');
 
 // kind별 최소 장수 — 렌더가 조용히 죽어 "위반 0건"으로 통과하는 것을 막는다
-export const EXPECTED_MIN = { achvModal: 27, evalPreview: 2, stdCard: 1, homeShell: 1, simulator: 2, domainSection: 20, stdPicker: 7, securityRender: 1, invalidRatio: 2 };
+export const EXPECTED_MIN = { achvModal: 27, evalPreview: 2, stdCard: 1, homeShell: 1, mapShell: 1, simulator: 2, domainSection: 20, stdPicker: 7, securityRender: 1, invalidRatio: 2 };
 
 export function checkCounts(screens) {
   const problems = [];
@@ -92,6 +92,12 @@ export async function renderAll() {
     id: 'homeShell/index',
     kind: 'homeShell',
     html: readFileSync(join(root, 'index.html'), 'utf8'),
+    meta: {},
+  });
+  screens.push({
+    id: 'mapShell/index',
+    kind: 'mapShell',
+    html: readFileSync(join(root, 'std-map', 'index.html'), 'utf8'),
     meta: {},
   });
 

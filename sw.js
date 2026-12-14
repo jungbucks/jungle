@@ -1,4 +1,4 @@
-const CACHE = 'jungle-v102';
+const CACHE = 'jungle-v103';
 
 const ASSETS = [
   './',
@@ -46,7 +46,12 @@ const ASSETS = [
   './images/apps/teacher-pay.png',
   './assets/affective.js',
   './assets/planctx.js',
+  './std-map/',
   './std-map/index.html',
+  './std-map/map.css',
+  './std-map/stars.js',
+  './std-map/galaxy.js',
+  './std-map/map.js',
   './std-map/lib/d3.v7.min.js',
   './std-map/data/graph-data.js',
 ];

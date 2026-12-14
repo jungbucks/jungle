@@ -124,6 +124,16 @@ export const RULES = [
     가짜: { html: '<link rel="stylesheet" href="assets/style.css">', meta: {} },
   },
   {
+    id: 'map-stylesheet-version',
+    왜: '성취기준 은하의 CSS 주소가 SW 프리캐시 버전과 다르면 오프라인에서 별과 상세 패널의 배치가 깨진다. node tools/shell.mjs로 두 페이지를 함께 갱신한다.',
+    대상: 'mapShell',
+    검사: s => {
+      const link = [...s.html.matchAll(/<link\b([^>]*)>/gi)].find(m => attribute(m[1], 'rel') === 'stylesheet');
+      return link && attribute(link[1], 'href') === stylesheetHref('map.css') ? null : '성취기준 은하의 CSS 주소와 SW 버전이 다르다';
+    },
+    가짜: { html: '<link rel="stylesheet" href="map.css?v=jungle-v0">', meta: {} },
+  },
+  {
     id: 'shell-icon-geometry',
     왜: '정적 셸과 스타일시트의 캐시가 엇갈릴 때 아이콘이 크게 뜨거나, 공용 도형이 빠져 빈 버튼으로 보이지 않아야 한다.',
     대상: 'homeShell',

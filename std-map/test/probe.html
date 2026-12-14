@@ -1,41 +1,97 @@
-<!DOCTYPE html><meta charset="utf-8">
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>성취기준 은하 화면 검증</title>
 <pre id="out">PENDING</pre>
-<iframe id="f" src="../index.html" style="width:1200px;height:800px;border:0"></iframe>
+<iframe id="f" title="성취기준 은하" style="width:1200px;height:800px;border:0"></iframe>
 <script>
-const out=[]; const log=m=>{out.push(m); document.getElementById('out').textContent=out.join('\n');};
+const frame=document.getElementById('f');
+const output=document.getElementById('out');
+let passed=0;
+function check(name,ok){
+  if(!ok)throw Error(name);
+  output.textContent+='✓ '+name+'\n';
+  passed++;
+}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-document.getElementById('f').onload=async()=>{
- try{
-  const D=document.getElementById('f').contentDocument;
-  const W=document.getElementById('f').contentWindow;
-  await sleep(2000); // 시뮬레이션 안정화
-  log('노드 렌더(160+): '+(D.querySelectorAll('.nd').length>=160));
-  log('학교급 밴드 라벨 5종: '+(D.querySelectorAll('.band-label').length===5));
-  const avgX=t=>{const a=W.STDMAP.nodes.filter(n=>n.type==='std'&&W.STDMAP.tierOf(n)===t);return a.reduce((s,n)=>s+n.x,0)/a.length;};
-  log('초→중→일반→진로→전문 좌→우 흐름: '+(avgX(0)<avgX(1)&&avgX(1)<avgX(2)&&avgX(2)<avgX(3)&&avgX(3)<avgX(4)));
-  log('링크 렌더(215+): '+(D.querySelectorAll('.lk').length>=215));
-  log('범례 과목 8 + 읽는 법: '+(D.querySelectorAll('#legend .lg').length===8 && D.querySelector('#legend .lg-key').textContent.includes('개념')));
-  log('처음 안내(알고리즘 고리+말풍선): '+(D.querySelectorAll('.coach-ring').length===1 && !D.getElementById('coach').hidden));
-  log('학교급 라벨 5개 화면 안: '+([...D.querySelectorAll('#tierLabels span')].filter(s=>s.style.visibility!=='hidden').length===5));
-  log('확대 버튼 3개: '+(D.querySelectorAll('#zoomCtl button').length===3));
-  D.querySelector('#legendList .lg').click(); await sleep(150);
-  log('과목 숨김 표시: '+(!D.getElementById('hiddenNote').hidden && D.querySelector('#legendList .lg').getAttribute('aria-pressed')==='false'));
-  D.getElementById('showAll').click(); await sleep(150);
-  log('모두 보기: '+D.getElementById('hiddenNote').hidden);
-  W.STDMAP.focus('[12정01-01]'); await sleep(700);
-  log('상세 패널 열림: '+D.getElementById('panel').classList.contains('on'));
-  log('패널에 성취기준 전문: '+D.getElementById('panelBody').textContent.includes('유무선 네트워크'));
-  log('개념 칩 존재: '+(D.querySelectorAll('#panelBody .chip').length>=1));
-  D.querySelector('#panelBody .chip').click(); await sleep(700);
-  log('개념 노드로 이동(연결 목록): '+D.getElementById('panelBody').textContent.includes('성취기준이 이 개념으로'));
-  const inp=D.getElementById('search');
-  inp.value='재귀'; inp.dispatchEvent(new W.Event('input',{bubbles:true})); await sleep(200);
-  log('검색 매칭 힌트: '+D.getElementById('searchHint').textContent.includes('일치'));
-  log('개념 선택 후 안내 사라짐: '+(D.querySelectorAll('.coach-ring').length===0 && D.getElementById('coach').hidden));
-  inp.value='알고리듬'; inp.dispatchEvent(new W.Event('input',{bubbles:true})); await sleep(200);
-  log('결과 없음 → 비슷한 개념 제안: '+(D.querySelectorAll('#searchHint .chip').length>=1 && D.getElementById('searchHint').textContent.includes('알고리즘')));
-  log('개념 원 Tab 이동(28): '+(D.querySelectorAll('.nd.tag[tabindex="0"]').length===28));
-  log('DONE');
- }catch(e){ log('ERR '+e.message); }
+frame.onload=async()=>{
+  output.textContent='';
+  try{
+    const W=frame.contentWindow,D=frame.contentDocument;
+    const q=s=>D.querySelector(s),all=s=>[...D.querySelectorAll(s)],click=s=>q(s).click();
+    const view=name=>click('.views [data-view="'+name+'"]');
+    const graph=W.STD_GRAPH, app=W.STDMAP;
+    const criteria=graph.nodes.filter(n=>n.type==='std');
+    const tags=graph.nodes.filter(n=>n.type==='tag');
+    const tiers=graph.subjects.some(s=>s.id==='elem')?5:4;
+    const search=word=>{
+      q('#search').value=word;
+      q('#search').dispatchEvent(new W.Event('input',{bubbles:true}));
+    };
+    await D.fonts.ready;
+    check('첫 화면에서 정렬 원문과 다른 과목 표시',q('.star[aria-pressed=true]').dataset.code==='[12정03-02]'&&q('.original').textContent.includes('정렬')&&q('#related .entry'));
+    check('알고리즘 별 개수',all('.star').length===tags.find(t=>t.label==='알고리즘').deg);
+    click('#browse');
+    check('모든 개념 표시',all('.pick').length===tags.length);
+    click('.pick[data-topic="인공지능"]');
+    check('개념 전환',!q('#picker').open&&q('#concept').textContent==='인공지능');
+    click('#goBack');
+    check('이전 화면 복원',q('.code').textContent==='[12정03-02]');
+    view('list');
+    check('보기 전환 후 선택 유지',q('#all [aria-current=true]').dataset.code==='[12정03-02]');
+    click('[data-scope=all]');
+    check('과목 전체 목록',all('#all .entry').length===criteria.length);
+    click('[data-scope=topic]');
+    check('개념 범위로 복귀',all('#all .entry').length===all('.star').length);
+    view('galaxy');
+    check('노드와 연결선 렌더링',all('.nd').length===graph.nodes.length&&all('.lk').length===graph.links.length);
+    check('원본 링크 유지',graph.links.every(l=>typeof l.source==='string'&&typeof l.target==='string'));
+    check('학교급 표시',all('.band-label').filter(s=>s.style.visibility!=='hidden').length===tiers);
+    const means=Array.from({length:tiers},(_,i)=>{
+      const nodes=app.nodes.filter(n=>app.tierOf(n)===i);
+      return nodes.reduce((acc,n)=>acc+n.x,0)/nodes.length;
+    });
+    check('학교급별 평균 위치가 왼쪽에서 오른쪽으로 증가',means.every((v,i)=>!i||means[i-1]<v));
+    check('알고리즘 안내',q('.coach-ring')&&!q('#coach').hidden);
+    check('확대·축소·초기화',all('#zoomCtl button').length===3);
+    check('키보드로 개념 선택 가능',all('.nd.tag[tabindex="0"]').length===tags.length);
+    click('#legendToggle');
+    check('과목 필터와 읽는 법',all('.lg').length===graph.subjects.length&&q('.lg-key').textContent.includes('개념'));
+    click('.lg');
+    check('과목 숨김',!q('#hiddenNote').hidden&&q('.lg').getAttribute('aria-pressed')==='false'&&all('.nd.std').some(el=>el.style.display==='none'));
+    click('#showAll');
+    click('#legend .done');
+    check('과목 복원',q('#hiddenNote').hidden&&all('.nd.std').every(el=>!el.style.display));
+    app.focus('[12정01-01]');
+    check('상세 패널 원문과 개념',q('#panel.on .original').textContent.includes('유무선 네트워크')&&q('#panelBody .chip'));
+    click('#panelBody .chip');
+    check('개념으로 이동',q('#panelBody').textContent.includes('성취기준이 이 개념으로')&&q('#related .entry'));
+    check('안내 종료',!q('.coach-ring')&&q('#coach').hidden);
+    search('재귀');
+    check('본문 검색',q('#searchResults [data-code]')&&q('#searchHint').textContent.includes('일치'));
+    search('알고리듬');
+    check('오타에 가까운 개념 제안',q('#searchHint [data-tag="알고리즘"]'));
+    search('AI');
+    check('영문 검색',q('#searchResults [data-topic="인공지능"]'));
+    search('머신러닝');
+    check('관련어 검색',q('#searchResults [data-topic="기계학습"]'));
+    search('12정0302');
+    click('#searchResults [data-code]');
+    check('하이픈 없는 코드 검색',q('.code').textContent==='[12정03-02]');
+    view('sky');
+    W.location.hash='code='+encodeURIComponent('[12정01-01]');
+    await sleep(120);
+    check('정글에서 연결한 코드로 이동',q('.star[aria-pressed=true]').dataset.code==='[12정01-01]'&&q('.code').textContent==='[12정01-01]');
+    for(const t of tags){
+      click('#browse');
+      all('#topics button').find(b=>b.dataset.topic===t.label).click();
+      const ids=new Set(all('.star').map(el=>el.dataset.code));
+      if(ids.size!==t.deg||criteria.some(n=>n.tags.includes(t.label)!==ids.has(n.id)))throw Error('별자리 불일치 '+t.label);
+    }
+    check('모든 개념의 성취기준과 별 일치',true);
+    output.textContent+='DONE '+passed;
+  }catch(error){output.textContent+='ERR '+error.message}
 };
+frame.src='../index.html';
 </script>
+</html>
