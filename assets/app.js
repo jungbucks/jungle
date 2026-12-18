@@ -87,7 +87,15 @@ document.addEventListener('keydown', function(e) {
   const evalPreviewModal = document.getElementById('evalPreviewModal');  
   if (evalPreviewModal && evalPreviewModal.style.display !== 'none') { evalClosePreview(); return; }  
   if (document.getElementById('navDrawer').classList.contains('open')) { closeMobileNav(); return; }
-  if (closePanel()) document.getElementById('fab').focus();
+  if (closePanel()) { document.getElementById('fab').focus(); return; }
+  const group = e.target.closest?.('.std-card, .domain-tools, .domain-header');
+  const trigger = group?.matches('.domain-tools')
+    ? group.closest('.domain-section').querySelector('.domain-tools-toggle')
+    : group?.querySelector('.study-toggle, .domain-tools-toggle');
+  if (trigger?.getAttribute('aria-expanded') === 'true') {
+    toggleDisclosure(trigger);
+    trigger.focus();
+  }
 });
 
 // --- 수업/평가계획 서브탭: 업무 흐름 순서 그룹 (2026-10) ---
@@ -499,13 +507,26 @@ function syncSubtabScope() {
 }
 
 // --- Domain toggle ---
+// aria-controls는 공백으로 여러 ID를 구분한다. 영역명의 공백도 치환한다.
+function domainId(key) { return cid(key).replace(/\s+/g, '_'); }
+
+function toggleDisclosure(button) {
+  const panel = document.getElementById(button.getAttribute('aria-controls'));
+  if (!panel) return;
+  button.setAttribute('aria-expanded', String(panel.hidden));
+  panel.hidden = !panel.hidden;
+  return panel;
+}
+
 function toggleDomain(key) {
   collapsed.has(key) ? collapsed.delete(key) : collapsed.add(key);
-  const el = document.getElementById('d_' + cid(key));
+  const el = document.getElementById('d_' + domainId(key));
   if (!el) return;
   el.classList.toggle('collapsed');
   const btn = el.querySelector('.domain-toggle');
   if (btn) btn.setAttribute('aria-expanded', collapsed.has(key) ? 'false' : 'true');
+  const tools = el.querySelector('.domain-tools-toggle');
+  if (collapsed.has(key) && tools.getAttribute('aria-expanded') === 'true') toggleDisclosure(tools);
 }
 
 // --- Empty state ---
@@ -557,30 +578,33 @@ function noResHtml(q, { retry = false } = {}) {
 function stdCardHtml(subj, it, collectedSet) {
   const isCol = collectedSet.has(it.code);
   const term = it.relatedTerm || query;
-  const expand = query && matchesStandard({ code: it.code, text: '' }, query) && /[가-힣]\s*\d{2}\s*[-‐‑‒–—−]?\s*\d{2}\s*\]?$/.test(query.normalize('NFKC'));
+  const studyId = 'study_' + cid(it.code);
   return `<div class="std-card">
-    <input type="checkbox" class="card-chk" aria-label="${esc(it.code)} 성취기준 담기" data-code="${esc(it.code)}" data-text="${esc(it.text)}" data-sid="${subj.id}"
-      ${isCol?'checked':''} data-onchange="app:check" style="accent-color:${subj.accent}">
-    <div class="card-body">
-      <span class="code-badge" style="background:${subj.aLight};color:${subj.accent}">${highlightStandard(it.code,term)}</span>
-      <div class="std-text">${highlightStandard(it.text,term)}</div>
-      <details class="std-study"${expand ? ' open' : ''}>
-        <summary data-onclick="app:study" data-code="${esc(it.code)}">관련 기준·수업 자료</summary>
-        ${expand ? relatedHtml(it.code) : ''}
-      </details>
-    </div>
+    <label class="card-select" title="성취기준 담기">
+      <input type="checkbox" class="card-chk" aria-label="${esc(it.code)} 성취기준 담기" data-code="${esc(it.code)}" data-text="${esc(it.text)}" data-sid="${subj.id}"
+        ${isCol?'checked':''} data-onchange="app:check" style="accent-color:${subj.accent}">
+    </label>
+    <button type="button" class="code-copy" title="코드만 복사" aria-label="${esc(it.code)} 코드만 복사"
+      data-code="${esc(it.code)}" data-mode="code" data-onclick="app:copy">
+      <span class="code-badge" style="background:${subj.aLight};color:${subj.aDark}">${highlightStandard(it.code,term)}</span>
+    </button>
+    <div class="std-text">${highlightStandard(it.text,term)}</div>
     <div class="card-btns">
-      <button class="cbtn sm" aria-label="성취기준 코드만 복사" data-code="${esc(it.code)}" data-text="" data-mode="code"
-        style="--accent:${subj.accent};--alight:${subj.aLight};--adark:${subj.aDark}" data-onclick="app:copy">${kubaiIcon('code')}<span class="cbtn-label">코드만</span></button>
-      <button class="cbtn" aria-label="성취기준 전체 복사" data-code="${esc(it.code)}" data-text="${esc(it.text)}" data-mode="full"
+      <button type="button" class="cbtn" aria-label="${esc(it.code)} 성취기준 전체 복사" title="코드와 원문 복사" data-code="${esc(it.code)}" data-text="${esc(it.text)}" data-mode="full"
         style="--accent:${subj.accent}" data-onclick="app:copy">${kubaiIcon('copy')}<span class="cbtn-label">복사</span></button>
+      <button type="button" class="study-toggle" title="관련 기준·수업 자료" aria-label="${esc(it.code)} 관련 기준·수업 자료"
+        aria-expanded="false" aria-controls="${studyId}" data-onclick="app:study" data-code="${esc(it.code)}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+      </button>
     </div>
+    <div class="std-study" id="${studyId}" hidden></div>
   </div>`;
 }
 
 function domainSectionHtml(subj, d, collectedSet) {
   const key = subj.id + '||' + d.name;
   const viewKey = d.related ? 'related||' + key : key;
+  const id = domainId(viewKey);
   const col = collapsed.has(viewKey);
   const achvKey = getAchvKey(subj.id, d.name);
   // 3번째 인자 = 모달 제목용 표시 라벨. achvKey는 '_고'/'_cs'가 붙어 제목에 쓰면 단원명과 어긋난다.
@@ -588,20 +612,20 @@ function domainSectionHtml(subj, d, collectedSet) {
   const achvBtn = ACHIEVEMENTS[achvKey]
     ? `<button type="button" class="achv-btn" data-onclick="app:achv" data-args="${achvArgs}">ABCDE 성취수준</button>`
     : '';
-  // 단원 단위 성취기준 해설: 해설이 있는 성취기준만 모아 헤더의 개수 옆 토글로 펼친다.
+  // 영역 도구 안에서 현재 목록에 해당하는 해설만 제공한다.
   const explItems = (typeof ACHV_EXPL !== 'undefined') ? d.items.filter(it => ACHV_EXPL[it.code]) : [];
-  const explId = 'dexpl_' + cid(viewKey);
+  const explId = 'dexpl_' + id;
   const explBtn = explItems.length
-    ? `<button type="button" class="domain-expl-btn" aria-expanded="false" aria-controls="${explId}" data-onclick="app:toggleDomainExpl" data-args="${esc(JSON.stringify([explId]))}">${kubaiIcon('book-open')}해설 ${explItems.length}</button>`
+    ? `<button type="button" class="domain-expl-btn" aria-expanded="false" aria-controls="${explId}" data-onclick="app:toggleDomainExpl">${kubaiIcon('book-open')}해설 ${explItems.length}</button>`
     : '';
   const explBox = explItems.length
     ? `<div class="domain-expl" id="${explId}" hidden>${explItems.map(it => `<div class="domain-expl-item"><span class="domain-expl-code" style="color:${subj.accent}">${esc(it.code)}</span><span class="domain-expl-tx">${esc(ACHV_EXPL[it.code])}</span></div>`).join('')}</div>`
     : '';
   // 내용 체계(핵심 아이디어 + 범주별 내용 요소): 교육과정 문서의 영역별 표를 헤더 토글로 펼친다. 데이터 없는 과목은 버튼 없음.
   const cs = (typeof CONTENT_SYS !== 'undefined') ? CONTENT_SYS[key] : null;
-  const csId = 'dcs_' + cid(viewKey);
+  const csId = 'dcs_' + id;
   const csBtn = cs
-    ? `<button type="button" class="domain-expl-btn" aria-expanded="false" aria-controls="${csId}" data-onclick="app:toggleDomainExpl" data-args="${esc(JSON.stringify([csId]))}">내용 체계</button>`
+    ? `<button type="button" class="domain-expl-btn" aria-expanded="false" aria-controls="${csId}" data-onclick="app:toggleDomainExpl">내용 체계</button>`
     : '';
   const csList = arr => `<ul>${arr.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
   const csBox = cs
@@ -613,28 +637,33 @@ function domainSectionHtml(subj, d, collectedSet) {
         </dl>
       </div>`
     : '';
-  return `<div class="domain-section${col?' collapsed':''}" id="d_${cid(viewKey)}">
-    <div class="domain-header" data-key="${esc(viewKey)}" data-onclick="app:toggleDomain">
-      <div class="domain-left">
-        <button type="button" class="domain-toggle" data-key="${esc(viewKey)}" data-onclick="app:toggleDomain" aria-expanded="${col?'false':'true'}" aria-controls="d_body_${cid(viewKey)}">
-          <span class="domain-dot" style="background:${subj.accent}"></span>
-          <span class="domain-name">${esc(d.name)}</span>
-          <span class="domain-cnt">${d.items.length}개</span>
-        </button>
-        ${csBtn}
-        ${explBtn}
-      </div>
-      ${achvBtn}
-      <button type="button" class="domain-copy-btn" data-onclick="app:copyDomain" data-args="${esc(JSON.stringify(['d_' + cid(viewKey)]))}">${query ? '검색된 성취기준 복사' : '성취기준 모두 복사'}</button>
+  return `<div class="domain-section${col?' collapsed':''}" id="d_${id}">
+    <div class="domain-header">
+      <button type="button" class="domain-toggle" data-key="${esc(viewKey)}" data-onclick="app:toggleDomain" aria-expanded="${col?'false':'true'}" aria-controls="d_body_${id}">
+        <span class="domain-name">${esc(d.name)}</span>
+        <span class="domain-cnt">${d.items.length}개</span>
+      </button>
+      <button type="button" class="domain-tools-toggle" data-onclick="app:domainTools"
+        aria-expanded="false" aria-controls="tools_${id}">영역 도구</button>
     </div>
-    ${csBox}
-    <div class="domain-body" id="d_body_${cid(viewKey)}">${d.items.map(it => stdCardHtml(subj, it, collectedSet)).join('')}</div>
-    ${explBox}
+    <div class="domain-tools" id="tools_${id}" hidden>
+      <div class="domain-actions">
+        ${csBtn}${explBtn}${achvBtn}
+        <button type="button" class="domain-copy-btn" data-onclick="app:copyDomain" data-args="${esc(JSON.stringify(['d_' + id]))}">${query ? '검색된 성취기준 복사' : '성취기준 모두 복사'}</button>
+      </div>
+      ${csBox}
+      ${explBox}
+    </div>
+    <div class="domain-body" id="d_body_${id}">${d.items.map(it => stdCardHtml(subj, it, collectedSet)).join('')}</div>
   </div>`;
 }
 
-function searchScopeHtml() {
-  return `<div class="std-search-scope" role="group" aria-label="검색 범위"><span>검색 범위</span>${[['subject', S().name], ['all', '전체 과목']].map(([value, label]) => `<button type="button" data-onclick="app:searchScope" data-scope="${value}" aria-pressed="${searchScope === value}">${esc(label)}</button>`).join('')}</div>`;
+function searchScopeHtml(status = '') {
+  const options = [['subject', S().name], ['all', '전체 과목']];
+  return `<div class="std-search-scope" role="group" aria-label="검색 범위">
+    ${options.map(([value, label]) => `<button type="button" data-onclick="app:searchScope" data-scope="${value}" aria-pressed="${searchScope === value}">${esc(label)}</button>`).join('')}
+    ${status}
+  </div>`;
 }
 
 // --- Global search ---
@@ -665,9 +694,7 @@ function renderGlobalSearch() {
   const collectedSet = new Set(collected.map(c => c.code));
   const scopeAll = searchScope === 'all';
   const { results, exact, related, terms } = searchResults(scopeAll ? HS_SUBTAB_ORDER.map(i => SUBJECTS[i]) : [S()], query);
-  let html = searchScopeHtml() + `<div class="subject-meta">
-    <span class="search-scope-banner${scopeAll ? ' all' : ''}" role="status">${scopeAll ? '전체 7과목' : esc(S().name)} · 원문 일치 <strong>${exact}개</strong>${related ? ` · <a href="#relatedResults" data-onclick="app:jumpRelated">관련어 ${related}개</a>` : ''}</span>
-  </div>`;
+  let html = searchScopeHtml(`<span class="search-scope-banner" role="status">원문 일치 <strong>${exact}개</strong>${related ? ` · <a href="#relatedResults" data-onclick="app:jumpRelated">관련어 ${related}개</a>` : ''}</span>`);
   if (!results.length) {
     html += noResHtml(query, { retry: searchScope !== 'all' });
   } else {
@@ -723,8 +750,6 @@ function render() {
   resetAccent(); // 과목 페이지의 accent 오버라이드 복원 — 과목 목록 렌더 시에만 setAccent로 다시 칠함
   // 수업/평가계획 화면에서만 공통 기준 바(#planCtxBar, #main 밖)를 보인다
   planCtx.renderCtxBar(!homeMode && S().type === 'evalplan');
-  // 성취기준 화면(과목·검색 결과)에서만 0개짜리 '담은 항목' 버튼을 보인다 — 다른 화면에선 담은 게 있을 때만
-  document.body.classList.toggle('std-view', !homeMode && !NON_SUBJECT_TYPES.includes(S().type));
   syncSubtabScope();
   // 브라우저 탭·방문 기록·즐겨찾기에서 화면을 구분할 수 있게 지금 화면 이름을 제목 앞에 붙인다
   document.title = (homeMode ? '' : S().name + ' | ') + SITE_TITLE;
@@ -834,7 +859,8 @@ async function doCopy(btn) {
     ? btn.dataset.code    
     : btn.dataset.code + ' ' + btn.dataset.text;  
   if (!await clipboardWriteText(text)) { uiToast('복사하지 못했습니다. 다시 시도하거나 텍스트를 직접 선택해 복사하세요.', { isErr: true }); return; }
-  showCopied(btn);
+  if (btn.dataset.mode === 'code') uiToast(text + ' 코드를 복사했습니다.', { duration: 1400 });
+  else showCopied(btn);
 }
 
 // --- Collect: collect.js로 분리 (2026-07-08 F2) — collected는 라이브 바인딩 import ---
@@ -936,7 +962,8 @@ registerActions('click', {
     heading?.scrollIntoView({block:'start'});
   },
   'app:study': el => {
-    if (!el.nextElementSibling) el.insertAdjacentHTML('afterend', relatedHtml(el.dataset.code));
+    const panel = toggleDisclosure(el);
+    if (panel && !panel.childElementCount) panel.innerHTML = relatedHtml(el.dataset.code);
   },
   'app:relatedStd': el => {
     const item = relatedFor(el.dataset.code)?.item;
@@ -945,7 +972,7 @@ registerActions('click', {
     curIdx = SUBJECTS.findIndex(s => s.id === item.sid);
     query = item.code; searchScope = 'subject'; domainFilter = null; collapsed.clear();
     syncSearchInput(); pushHash(); renderTabs(); renderWithFade();
-    document.querySelector('.std-study summary')?.focus({preventScroll:true});
+    document.querySelector('.study-toggle')?.focus({preventScroll:true});
   },
   'app:stdIdea': el => {
     const item = relatedFor(el.dataset.code)?.item;
@@ -975,10 +1002,15 @@ registerActions('click', {
   'app:aiSubtab':       function(el, e, key) { aiSubtab = key === 'idea' ? 'idea' : 'codevar'; pushHash(); renderTabs(); renderWithFade(); },
   'app:copy':           function(el) { doCopy(el); },
   'app:toggleDomain':   function(el) { toggleDomain(el.dataset.key); },
+  'app:domainTools': el => {
+    const section = el.closest('.domain-section');
+    if (section.classList.contains('collapsed')) toggleDomain(section.querySelector('.domain-toggle').dataset.key);
+    toggleDisclosure(el);
+  },
   'app:copyDomain':     function(el, e, secId) { copyDomain(secId, el); },
   'app:copyCs':         function(el, e, key) { copyCs(key, el); },
   'app:achv':           function(el, e, key, accent, label) { openAchvModal(key, accent, label); },
-  'app:toggleDomainExpl': function(el, e, id) { const b = document.getElementById(id); if (!b) return; const o = b.hidden; b.hidden = !o; el.setAttribute('aria-expanded', o ? 'true' : 'false'); el.classList.toggle('on', o); },
+  'app:toggleDomainExpl': toggleDisclosure,
   'app:semAchv':        function(el, e, subjId, accent) { openSemesterAchvPicker(subjId, accent); },
   'app:focusSearch':    function() { focusSearch(); },
   'app:suggestQuery':   function(el) { query = el.dataset.query || ''; domainFilter = null; document.getElementById('searchInput').value = query; document.getElementById('searchClear').classList.toggle('on', !!query); render(); pushHash(); announce(query + ' 검색'); },

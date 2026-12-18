@@ -50,6 +50,28 @@ try {
   const sid=await page.evaluate(()=>SUBJECTS[1].id);
   assert.ok(await page.locator('.card-chk').evaluateAll((els,sid)=>els.every(e=>e.dataset.sid===sid),sid));
   await page.locator('[data-scope="all"]').click();assert.equal(await page.locator('.std-card').count(),all);
+  assert.equal(await page.locator('.std-study:visible,.domain-tools:visible,.study-links').count(),0);
+  assert.equal(await page.locator('.search-scope-banner strong').innerText(),all+'개');
+  // 정확한 코드를 검색해도 원문만 표시한다. 자료는 요청한 기준에서 한 번만 만든다.
+  await page.locator('#searchInput').fill('12정0302');
+  const sortCard=page.locator('.std-card').filter({has:page.locator('[data-code="[12정03-02]"]')});
+  await page.waitForFunction(()=>document.querySelectorAll('.std-card').length===1);
+  const study=sortCard.locator('.study-toggle');
+  assert.equal(await study.getAttribute('aria-expanded'),'false');
+  assert.equal(await sortCard.locator('.study-links').count(),0);
+  await study.press('Enter');
+  assert.equal(await study.getAttribute('aria-expanded'),'true');
+  const mapLink=sortCard.locator('a[href^="std-map/"]');
+  assert.equal(decodeURIComponent(await mapLink.getAttribute('href')),'std-map/index.html#code=[12정03-02]');
+  assert.ok(await sortCard.getByText('한눈에 보는 정렬 실험실',{exact:false}).isVisible());
+  await mapLink.press('Escape');
+  assert.ok(await study.evaluate(el=>el===document.activeElement));
+  assert.equal(await sortCard.locator('.std-study').isVisible(),false);
+  await study.click();
+  assert.equal(await sortCard.locator('.study-links').count(),1);
+  await sortCard.locator('[data-onclick="app:relatedStd"][data-code="[9정03-03]"]').click();
+  assert.equal(await page.locator('#searchInput').inputValue(),'[9정03-03]');
+  assert.equal(await page.locator('.std-study:visible').count(),0);
   await page.goto(base+'/#'+sid);await page.reload();
   await page.locator('[data-scope="subject"][aria-pressed="true"]').waitFor();
   await page.locator('#searchInput').fill('인공 지능');await page.waitForTimeout(220);
@@ -60,6 +82,17 @@ try {
   const code=await card.locator('.card-chk').getAttribute('data-code');
   assert.equal(await card.locator('.card-chk').getAttribute('aria-label'),code+' 성취기준 담기');
   const section=card.locator('xpath=ancestor::*[contains(@class,"domain-section")]');
+  const tools=section.locator('.domain-tools-toggle');
+  assert.equal(await section.locator('.domain-tools').isVisible(),false);
+  await section.locator('.domain-toggle').click();
+  assert.equal(await card.isVisible(),false);
+  await tools.press('Enter');
+  assert.ok(await card.isVisible());
+  assert.equal(await tools.getAttribute('aria-expanded'),'true');
+  const content=section.getByRole('button',{name:'내용 체계',exact:true});
+  await content.click();
+  assert.ok(await section.locator('.domain-cs').isVisible());
+  await content.click();
   const explanationButton=section.getByRole('button',{name:/^해설 \d+/});
   await explanationButton.focus();await page.keyboard.press('Enter');
   assert.equal(await explanationButton.getAttribute('aria-expanded'),'true');
@@ -71,6 +104,9 @@ try {
   if(await achvButton.count()){await achvButton.click();assert.ok(await page.locator('#achvOverlay .achv-modal').isVisible());
    await page.keyboard.press('Escape');assert.equal(await page.locator('#achvOverlay').isVisible(),false);
    assert.ok(await achvButton.evaluate(el=>el===document.activeElement));}
+  await page.keyboard.press('Escape');
+  assert.equal(await tools.getAttribute('aria-expanded'),'false');
+  assert.ok(await tools.evaluate(el=>el===document.activeElement));
   assert.equal(await card.locator('.std-text').innerText(),await card.locator('.card-chk').getAttribute('data-text'));
   await page.screenshot({path:join(root,'.ui-review','standards-'+width+'.png')});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -82,9 +118,10 @@ try {
   assert.ok(footerHeight-legalHeight <= (width < 640 ? 125 : 85),'compact footer height: '+footerHeight);
   await page.screenshot({path:join(root,'.ui-review','footer-compact-'+width+'.png')});
   console.log(width+'px footer: '+footerHeight+'px');
-  // 담은 항목 버튼: 성취기준 화면에선 0개여도 보이고, 담으면 숫자가 오르며 눌러서 패널을 연다.
-  assert.equal(await page.locator('#fab').isVisible(),true);
+  // 빈 담기 버튼은 검색 결과를 가리지 않는다. 처음 담을 때 나타나고 마지막 항목을 빼면 사라진다.
+  assert.equal(await page.locator('#fab').isVisible(),false);
   await card.locator('.card-chk').check();
+  assert.equal(await page.locator('#fab').isVisible(),true);
   assert.equal(await iconMotions(page.locator('#fab')),0);
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.locator('.std-card').nth(1).locator('.card-chk').check();
@@ -107,10 +144,17 @@ try {
   await card.locator('[data-mode="full"]').click();assert.equal((await card.locator('[data-mode="full"]').textContent()).trim(),'복사');
   const domain=card.locator('xpath=ancestor::*[contains(@class,"domain-section")]');
   const domainCopy=domain.locator('[data-onclick="app:copyDomain"]');
+  await tools.click();
   await domainCopy.click();assert.equal(await domainCopy.innerText(),'성취기준 모두 복사');
   await page.evaluate(()=>{navigator.clipboard.writeText=async t=>{window.testCopied=t};});
+  await domainCopy.click();
+  assert.equal(await page.evaluate(()=>window.testCopied),await domain.locator('.card-chk').evaluateAll(nodes=>nodes.map(n=>n.dataset.code+' '+n.dataset.text).join('\n')));
+  await tools.click();
+  await card.locator('.code-badge').click();
+  assert.equal(await page.evaluate(()=>window.testCopied),code);
+  assert.equal(await card.locator('.code-badge').innerText(),code);
   await card.locator('[data-mode="full"]').click();
-  await page.waitForFunction(()=>window.testCopied);
+  await page.waitForFunction(code=>window.testCopied.startsWith(code+' '),code);
   assert.equal(await page.evaluate(()=>window.testCopied),code+' '+await card.locator('.card-chk').getAttribute('data-text'));
   assert.equal(await card.locator('[data-mode="full"]').innerText(),'복사됨!');
   const full=card.locator('[data-mode="full"]');
@@ -118,6 +162,8 @@ try {
   await full.click();
   await full.locator('use[href="#ki-copy"]').waitFor({state:'attached',timeout:3000});
   assert.equal(await full.textContent(),'복사');
+  await card.locator('.card-chk').uncheck();
+  assert.equal(await page.locator('#fab').isVisible(),false);
   const save=page.locator('[data-onclick="app:downloadTxt"]');
   const [download]=await Promise.all([page.waitForEvent('download'),save.click()]);
   assert.equal(await iconMotions(save),1);
@@ -133,6 +179,6 @@ try {
    const gap=await page.evaluate(()=>document.querySelector('#main .ov-eyebrow').getBoundingClientRect().top-document.querySelector('.header').getBoundingClientRect().bottom);
    assert.equal(Math.round(gap),width<=760?16:20,id+' 상단 여백');
   }
-  assert.deepEqual(errors,[]);console.log(width+'px: 검색 범위·홈/과목 기본값·해설 키보드·담기 이름·복사 실패/성공·넘침 PASS');await context.close();
+  assert.deepEqual(errors,[]);console.log(width+'px: 검색 범위·영역 도구·관련 자료·담기·코드/원문/영역 복사·키보드·넘침 PASS');await context.close();
  }
 } finally {await browser?.close();server.close();}

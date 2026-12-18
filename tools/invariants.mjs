@@ -214,10 +214,29 @@ export const RULES = [
     왜: '카드에서 관련 기준이나 수업 자료를 펼칠 때 다른 기준의 코드를 전달하지 않도록 한다.',
     대상: 'stdCard',
     검사: s => {
-      const tag = s.html.match(/<summary\b[^>]*data-onclick="app:study"[^>]*>/)?.[0] || '';
-      return attribute(tag,'data-code') === s.meta.code ? null : '자료 펼침 버튼과 성취기준 코드가 다르다';
+      const tag = s.html.match(/<button\b[^>]*data-onclick="app:study"[^>]*>/)?.[0] || '';
+      if (attribute(tag,'data-code') !== s.meta.code) return '자료 펼침 버튼과 성취기준 코드가 다르다';
+      const id = attribute(tag, 'aria-controls');
+      const panel = [...s.html.matchAll(/<div\b[^>]*>/g)].find(m => attribute(m[0], 'id') === id);
+      return id && panel && /\shidden\b/.test(panel[0]) && attribute(tag, 'aria-expanded') === 'false'
+        ? null : '수업 자료가 기본으로 열려 있거나 연결된 영역이 없다';
     },
-    가짜: { html: '<summary data-onclick="app:study" data-code="[9정01-01]">수업 자료</summary>', meta:{code:'[12정03-02]'} },
+    가짜: { html: '<button data-onclick="app:study" data-code="[9정01-01]" aria-expanded="false" aria-controls="study">수업 자료</button><div id="study" hidden></div>', meta:{code:'[12정03-02]'} },
+  },
+  {
+    id: 'standard-copy-modes',
+    왜: '코드 배지와 원문 복사 버튼은 같은 기준을 가리켜야 하며 원문 복사에는 기준 문장이 필요하다.',
+    대상: 'stdCard',
+    검사: s => {
+      const buttons = [...s.html.matchAll(/<button\b[^>]*data-onclick="app:copy"[^>]*>/g)].map(m => m[0]);
+      for (const mode of ['code', 'full']) {
+        const b = buttons.find(t => attribute(t, 'data-mode') === mode);
+        if (!b || attribute(b, 'data-code') !== s.meta.code) return mode + ' 복사 버튼의 코드가 다르다';
+        if (mode === 'full' && !attribute(b, 'data-text')) return '복사할 원문이 없다';
+      }
+      return null;
+    },
+    가짜: { html: '<button data-onclick="app:copy" data-mode="code" data-code="[9정01-01]"></button><button data-onclick="app:copy" data-mode="full" data-code="[9정01-01]"></button>', meta:{code:'[9정01-01]'} },
   },
   {
     id: 'standard-checkbox-name',
