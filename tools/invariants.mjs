@@ -170,6 +170,20 @@ export const RULES = [
     가짜: { html: '<button class="domain-header"><span class="domain-name">데이터</span><span class="achv-btn" role="button">ABCDE</span></button>', meta: {} },
   },
   {
+    id: 'domain-actions-visible',
+    왜: '영역별 해설·내용 체계·성취수준·복사를 한 단계 더 들어가서 찾아야 하는 일이 없도록 지원하는 버튼을 제목 옆에 둔다.',
+    대상: 'domainSection',
+    검사: s => {
+      const header = s.html.match(/<div class="domain-header">([\s\S]*?)<\/div>/)?.[1] || '';
+      const actions = header.match(/<div class="domain-actions"([^>]*)>([\s\S]*)/) || [];
+      if (!actions[2] || /\bhidden\b/.test(actions[1])) return '영역 제목에 바로 보이는 도구가 없다';
+      const buttons = [...s.html.matchAll(/<button\b[^>]*data-onclick="app:(?:copyDomain|achv|toggleDomainExpl)"[^>]*>/g)];
+      if (!actions[2].includes('data-onclick="app:copyDomain"')) return '영역 복사 버튼 누락';
+      return buttons.every(([tag]) => actions[2].includes(tag) && !/\shidden\b/.test(tag)) ? null : '영역 버튼이 숨겨졌거나 제목 밖에 있다';
+    },
+    가짜: { html: '<div class="domain-header"><div class="domain-actions" hidden><button data-onclick="app:copyDomain">영역 복사</button></div></div>', meta: {} },
+  },
+  {
     id: 'stdpicker-checkbox-name',
     왜: '성취기준 선택기의 체크박스는 어떤 성취기준을 고르는지 이름(코드)이 있어야 한다.',
     대상: 'stdPicker',

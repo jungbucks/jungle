@@ -154,14 +154,13 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .domain-section{margin-bottom:12px;background:#fff;border-radius:14px;border:1px solid var(--g150);overflow:hidden;box-shadow:0 1px 2px rgba(17,24,39,.04),0 8px 20px -6px rgba(17,24,39,.08)}
 .domain-header{display:flex;align-items:center;justify-content:space-between;padding:5px 16px;gap:8px}
 .domain-header:hover{background:var(--g50)}
-.domain-toggle,.domain-tools-toggle,.code-copy,.study-toggle{padding:0;background:none;border:0;min-height:44px;cursor:pointer;font:inherit;color:inherit}
+.domain-toggle,.code-copy,.study-toggle{padding:0;background:none;border:0;min-height:44px;cursor:pointer;font:inherit;color:inherit}
 .domain-toggle{flex:1;display:flex;align-items:center;gap:10px;min-width:0;text-align:left}
-.domain-tools-toggle{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--g700);white-space:nowrap;padding:0 6px;border-radius:8px}
-.domain-tools-toggle:is(:hover,[aria-expanded="true"]){color:var(--brand-dark);background:var(--brand-soft)}
-.domain-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 16px 12px}
-.domain-actions button{min-height:40px}
+.domain-actions{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.domain-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;min-width:44px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--g700);font:inherit;font-size:14px;font-weight:550;white-space:nowrap;cursor:pointer}
+.domain-actions button:is(:hover,[aria-expanded="true"]){color:var(--brand-dark);background:var(--brand-soft)}
+.domain-actions .domain-copy-btn{color:var(--brand-dark)}
 .domain-section :is(button,input,a):focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-.domain-expl-btn,.domain-copy-btn{font-family:inherit}
 .domain-name{font-size:16px;font-weight:600;color:var(--g800)}
 .domain-cnt{font-size:13px;font-weight:500;color:var(--g500);background:var(--g100);padding:2px 8px;border-radius:10px;white-space:nowrap;flex-shrink:0}
 .domain-toggle[aria-expanded="false"]::after{content:"";width:6px;height:6px;border-right:2px solid var(--g500);border-top:2px solid var(--g500);transform:rotate(45deg)}
@@ -182,12 +181,8 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .study-toggle{display:grid;place-items:center;width:44px;border-radius:8px;color:var(--g600)}
 .study-toggle:is(:hover,[aria-expanded="true"]){background:var(--brand-soft);color:var(--brand-dark)}
 .std-study{grid-column:2/-1;min-width:0;margin:2px 4px 4px 0;font-size:15px;line-height:1.6}
-/* 해설과 내용 체계는 영역 도구 안에서 따로 펼친다. */
-.domain-expl-btn{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:13px;font-weight:600;color:var(--g700);background:var(--surface);border:1px solid var(--g300);border-radius:8px;padding:4px 10px;cursor:pointer;transition:all .12s;white-space:nowrap}
-.domain-expl-btn::after,.domain-tools-toggle::after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .12s}
-.domain-expl-btn[aria-expanded="true"]::after,.domain-tools-toggle[aria-expanded="true"]::after{transform:translateY(1px) rotate(-135deg)}
-.domain-expl-btn:hover{border-color:var(--accent);color:var(--accent)}
-.domain-expl-btn[aria-expanded="true"]{background:var(--accent);color:#fff}
+.domain-expl-btn::after{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .12s}
+.domain-expl-btn[aria-expanded="true"]::after{transform:translateY(1px) rotate(-135deg)}
 .domain-expl{border-top:1px solid var(--g100);padding:14px 18px;display:flex;flex-direction:column;gap:14px;background:var(--g50)}
 .domain-expl[hidden]{display:none}
 /* 내용 체계 — 교육과정 문서의 표(범주 | 내용 요소)를 그대로 옮긴 2열 */
@@ -219,28 +214,8 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 
 mark{background:#FEF08A;color:var(--g900);border-radius:2px;padding:0 1px}
 
-/* ACHIEVEMENT BUTTON */
-.achv-btn {
-  flex-shrink: 0;
-  padding: 4px 12px;
-  border: 1.5px solid var(--g300);
-  border-radius: 6px;
-  background: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--g600);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all .15s;
-  font-family: inherit;
-  line-height: 1.5;
-}
-.achv-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-light);
-}
-.domain-copy-btn {
+/* 내용 체계 표 복사 */
+.domain-cs-bar .domain-copy-btn {
   flex-shrink: 0;
   padding: 4px 12px;
   border: 1.5px solid var(--g300);
@@ -254,7 +229,7 @@ mark{background:#FEF08A;color:var(--g900);border-radius:2px;padding:0 1px}
   transition: all .15s;
   line-height: 1.5;
 }
-.domain-copy-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+.domain-cs-bar .domain-copy-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
 
 /* ACHIEVEMENT MODAL */
 .achv-overlay {
@@ -1249,12 +1224,9 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
   .cbtn.ok span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
   /* ② 필터 태그: 줄바꿈 시 상하 여백 8~12px */
   .domain-filter{gap:10px 8px}
-  .domain-actions button{min-height:44px}
-  .domain-toggle{gap:6px}
   .domain-name{white-space:normal;word-break:keep-all}
   .chasi-exc-form{flex-direction:column}
   .chasi-exc-label-input,.chasi-exc-date-input{min-width:0;width:100%}
-  .domain-header{padding:5px 12px 5px 14px}
   .panel-header{flex-wrap:wrap}
   .sim-palette-title{flex-wrap:wrap}
   .sim-palette-hint{width:100%;white-space:normal}
@@ -1582,8 +1554,7 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
 
 /* --- Buttons --- */
 [data-theme="dark"] .cbtn { background: #253347; color: #CBD5E1; border-color: #334155; }
-[data-theme="dark"] .achv-btn,
-[data-theme="dark"] .domain-copy-btn { background: #253347; border-color: #334155; color: #CBD5E1; }
+[data-theme="dark"] .domain-cs-bar .domain-copy-btn { background: #253347; border-color: #334155; color: #CBD5E1; }
 [data-theme="dark"] .pbtn.sec { background: #253347; color: #CBD5E1; border-color: #334155; }
 [data-theme="dark"] .pbtn.sec:hover { background: #334155; }
 [data-theme="dark"] .dl-btn { background: #253347; color: #CBD5E1; border-color: #334155; }
@@ -1598,8 +1569,6 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
 [data-theme="dark"] .achv-modal { background: #1E293B; }
 [data-theme="dark"] .achv-copy-all.sec { background: #253347; color: #CBD5E1; border-color: #334155; }
 [data-theme="dark"] .achv-copy-std { border-color: #334155; color: #94A3B8; }
-[data-theme="dark"] .domain-expl-btn { background: #253347; color: #CBD5E1; border-color: #334155; }
-[data-theme="dark"] .domain-expl-btn[aria-expanded="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
 [data-theme="dark"] .domain-expl { background: #1b2636; border-top-color: #1f2b3d; }
 [data-theme="dark"] .domain-cs { background: #1b2636; border-top-color: #1f2b3d; }
 [data-theme="dark"] .domain-cs-table { background: #1E293B; border-color: #334155; }
@@ -1887,15 +1856,24 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
 .search-scope-banner strong{color:var(--g900)}
 /* 좁은 화면에선 담기·코드·복사·자료를 한 줄에 두고 원문이 전체 폭을 쓴다. */
 @media(max-width:760px){
+  .domain-header{flex-direction:column;align-items:stretch;gap:0;padding:2px 8px 4px}
+  .domain-toggle{flex:auto;gap:6px;padding:0 6px;word-break:keep-all}
+  .domain-actions{gap:4px}
+  .domain-actions button{min-height:44px;padding:0 6px}
+  .domain-actions .domain-copy-btn{margin-left:auto}
+  .domain-actions .domain-expl-btn .ki{display:none}
   .std-card{grid-template-columns:44px minmax(0,1fr) auto;row-gap:3px;padding:6px 6px 14px 1px}
   .std-search-scope button{min-height:44px}
   .std-card .card-btns{grid-column:3;grid-row:1}
   .std-card .std-text{grid-column:1/-1;padding:0 8px 0 13px}
   .std-card .std-study{grid-column:1/-1;margin:4px 6px 0 12px}
 }
+@media(max-width:389px){
+  .domain-actions{gap:2px}
+  .domain-actions button{padding:0 4px;gap:4px;font-size:13px}
+  .domain-actions .ki{display:none}
+}
 @media(max-width:360px){
-  .domain-header{gap:4px}
-  .domain-tools-toggle{padding:0 3px;font-size:13px}
   .domain-toggle{flex-wrap:wrap;gap:4px}
   .std-search-scope button{padding:8px}
   .code-copy .code-badge{font-size:13px;padding:3px 4px}
@@ -2229,7 +2207,7 @@ body:has(#storageWarning:not([hidden])){padding-bottom:160px}
 .home-quick .ki{width:21px;height:21px}
 .ki-line{transform-origin:9px center}
 .nav-drawer-item .ki{margin-right:8px}
-.domain-expl-btn .ki,.dl-btn .ki,#downloadCollectedBtn .ki{width:17px;height:17px}
+.domain-actions .ki,.dl-btn .ki,#downloadCollectedBtn .ki{width:17px;height:17px}
 #downloadCollectedBtn,button.ok:has(> .ki){display:inline-flex;align-items:center;justify-content:center;gap:4px}
 button:is(.cbtn,.domain-copy-btn,.achv-copy-std,.achv-copy-all,.pbtn).ok:has(> .ki){background:var(--brand);border-color:var(--brand);color:var(--surface)}
 button.ok > .ki{width:16px;height:16px}

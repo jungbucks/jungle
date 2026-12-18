@@ -88,10 +88,12 @@ document.addEventListener('keydown', function(e) {
   if (evalPreviewModal && evalPreviewModal.style.display !== 'none') { evalClosePreview(); return; }  
   if (document.getElementById('navDrawer').classList.contains('open')) { closeMobileNav(); return; }
   if (closePanel()) { document.getElementById('fab').focus(); return; }
-  const group = e.target.closest?.('.std-card, .domain-tools, .domain-header');
-  const trigger = group?.matches('.domain-tools')
-    ? group.closest('.domain-section').querySelector('.domain-tools-toggle')
-    : group?.querySelector('.study-toggle, .domain-tools-toggle');
+  const card = e.target.closest?.('.std-card');
+  const section = e.target.closest?.('.domain-section');
+  if (!section) return;
+  const trigger = card ? card.querySelector('.study-toggle')
+    : [...section.querySelectorAll('.domain-expl-btn[aria-expanded="true"]')].find(btn =>
+        btn.contains(e.target) || document.getElementById(btn.getAttribute('aria-controls'))?.contains(e.target));
   if (trigger?.getAttribute('aria-expanded') === 'true') {
     toggleDisclosure(trigger);
     trigger.focus();
@@ -525,8 +527,7 @@ function toggleDomain(key) {
   el.classList.toggle('collapsed');
   const btn = el.querySelector('.domain-toggle');
   if (btn) btn.setAttribute('aria-expanded', collapsed.has(key) ? 'false' : 'true');
-  const tools = el.querySelector('.domain-tools-toggle');
-  if (collapsed.has(key) && tools.getAttribute('aria-expanded') === 'true') toggleDisclosure(tools);
+  if (collapsed.has(key)) el.querySelectorAll('.domain-expl-btn[aria-expanded="true"]').forEach(toggleDisclosure);
 }
 
 // --- Empty state ---
@@ -610,9 +611,9 @@ function domainSectionHtml(subj, d, collectedSet) {
   // 3번째 인자 = 모달 제목용 표시 라벨. achvKey는 '_고'/'_cs'가 붙어 제목에 쓰면 단원명과 어긋난다.
   const achvArgs = esc(JSON.stringify([achvKey, subj.accent, subj.name + ' · ' + d.name]));
   const achvBtn = ACHIEVEMENTS[achvKey]
-    ? `<button type="button" class="achv-btn" data-onclick="app:achv" data-args="${achvArgs}">ABCDE 성취수준</button>`
+    ? `<button type="button" class="achv-btn" data-onclick="app:achv" data-args="${achvArgs}" aria-haspopup="dialog" title="ABCDE 성취수준">성취수준</button>`
     : '';
-  // 영역 도구 안에서 현재 목록에 해당하는 해설만 제공한다.
+  // 현재 목록에 해당하는 해설만 제공한다.
   const explItems = (typeof ACHV_EXPL !== 'undefined') ? d.items.filter(it => ACHV_EXPL[it.code]) : [];
   const explId = 'dexpl_' + id;
   const explBtn = explItems.length
@@ -643,17 +644,14 @@ function domainSectionHtml(subj, d, collectedSet) {
         <span class="domain-name">${esc(d.name)}</span>
         <span class="domain-cnt">${d.items.length}개</span>
       </button>
-      <button type="button" class="domain-tools-toggle" data-onclick="app:domainTools"
-        aria-expanded="false" aria-controls="tools_${id}">영역 도구</button>
-    </div>
-    <div class="domain-tools" id="tools_${id}" hidden>
-      <div class="domain-actions">
+      <div class="domain-actions" role="group" aria-label="${esc(d.name)} 영역 도구">
         ${csBtn}${explBtn}${achvBtn}
-        <button type="button" class="domain-copy-btn" data-onclick="app:copyDomain" data-args="${esc(JSON.stringify(['d_' + id]))}">${query ? '검색된 성취기준 복사' : '성취기준 모두 복사'}</button>
+        <button type="button" class="domain-copy-btn" data-onclick="app:copyDomain" data-args="${esc(JSON.stringify(['d_' + id]))}"
+          title="${query ? '이 영역에서 검색된 성취기준 복사' : '이 영역의 성취기준 모두 복사'}">${kubaiIcon('copy')}${query ? '결과 복사' : '영역 복사'}</button>
       </div>
-      ${csBox}
-      ${explBox}
     </div>
+    ${csBox}
+    ${explBox}
     <div class="domain-body" id="d_body_${id}">${d.items.map(it => stdCardHtml(subj, it, collectedSet)).join('')}</div>
   </div>`;
 }
@@ -1002,7 +1000,7 @@ registerActions('click', {
   'app:aiSubtab':       function(el, e, key) { aiSubtab = key === 'idea' ? 'idea' : 'codevar'; pushHash(); renderTabs(); renderWithFade(); },
   'app:copy':           function(el) { doCopy(el); },
   'app:toggleDomain':   function(el) { toggleDomain(el.dataset.key); },
-  'app:domainTools': el => {
+  'app:toggleDomainExpl': el => {
     const section = el.closest('.domain-section');
     if (section.classList.contains('collapsed')) toggleDomain(section.querySelector('.domain-toggle').dataset.key);
     toggleDisclosure(el);
@@ -1010,7 +1008,6 @@ registerActions('click', {
   'app:copyDomain':     function(el, e, secId) { copyDomain(secId, el); },
   'app:copyCs':         function(el, e, key) { copyCs(key, el); },
   'app:achv':           function(el, e, key, accent, label) { openAchvModal(key, accent, label); },
-  'app:toggleDomainExpl': toggleDisclosure,
   'app:semAchv':        function(el, e, subjId, accent) { openSemesterAchvPicker(subjId, accent); },
   'app:focusSearch':    function() { focusSearch(); },
   'app:suggestQuery':   function(el) { query = el.dataset.query || ''; domainFilter = null; document.getElementById('searchInput').value = query; document.getElementById('searchClear').classList.toggle('on', !!query); render(); pushHash(); announce(query + ' 검색'); },
