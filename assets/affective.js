@@ -18,9 +18,9 @@ function affectiveRows(subjId) {
 
 // 과목은 수업/평가계획 공통 컨텍스트를 따른다(2026-10 — 예전엔 세션 상태의 개별 선택)
 
-function affRowHtml(subj, r) {
+function affRowHtml(r) {
   const values = r.values.map(v => `<div class="aff-val">${esc(v)}</div>`).join('');
-  const codes = r.codes.map(c => `<span class="aff-code" style="background:${subj.aLight};color:${subj.accent}">${esc(c)}</span>`).join(' ');
+  const codes = r.codes.map(c => `<span class="aff-code">${esc(c)}</span>`).join(' ');
   const assess = r.assess.map(a => `<div class="aff-assess"><b>${esc(a.method)}</b> — ${esc(a.desc)}</div>`).join('');
   return `<tr>
     <td class="aff-c-domain"><div class="aff-domain">${esc(r.domain)}</div>${values}</td>
@@ -47,7 +47,7 @@ function renderAffective() {
     + '<button class="dl-btn" data-onclick="aff:copy" data-args="' + esc(JSON.stringify([subj.id])) + '">전체 복사</button></div>'
     + '<table class="aff-table">'
     + '<thead><tr><th>정의적 영역</th><th>성취기준</th><th>평가내용</th></tr></thead>'
-    + '<tbody>' + rows.map(r => affRowHtml(subj, r)).join('') + '</tbody>'
+    + '<tbody>' + rows.map(affRowHtml).join('') + '</tbody>'
     + '</table></div>';
 }
 

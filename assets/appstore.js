@@ -1,4 +1,5 @@
 import { esc, safeUrl } from './utils.js';
+import { resourceCopy, catalogControls } from './resources.js';
 
 // appstore.js — 선생님 웹앱(옛 앱스토어, 해시 #appstore) 렌더링
 // 모두 웹앱이면 유형은 공통 안내로 묶는다. 태그는 주제·활용 방식 순서.
@@ -21,7 +22,7 @@ function renderAppStore() {
   const header = `<div class="ov-head">
     <span class="ov-eyebrow" style="color:${s.accent};background:${s.aLight}">${esc(s.name || '')}</span>
     <h2 class="ov-h2">선생님이 만든 웹앱</h2>
-    <p class="ov-sub">정보 선생님들이 직접 만든 웹앱·프로그램 모음입니다.${allWebApps ? ' 모두 브라우저에서 여는 웹앱입니다.' : ''}</p>
+    <p class="ov-sub">${allWebApps ? '설치 없이 브라우저에서 바로 실행할 수 있습니다.' : '정보 교사가 직접 만든 자료입니다.'} 주소를 복사해 학생들과 공유하세요.</p>
   </div>`;
 
   // 그리드 마지막 자리: 점선 '앱 등록 신청' 카드 — 빈 상태가 곧 초대장
@@ -31,7 +32,7 @@ function renderAppStore() {
     <div class="astore-add-desc">직접 만든 웹앱이나 프로그램을 이곳에 소개하고 싶으신가요?</div>
     <div class="astore-add-links">
       <a class="astore-add-link" href="https://www.instagram.com/jungbucks" target="_blank" rel="noopener">Instagram @jungbucks</a>
-      <a class="astore-add-link" href="http://blog.naver.com/kachu_t" target="_blank" rel="noopener">네이버 블로그</a>
+      <a class="astore-add-link" href="https://blog.naver.com/kachu_t" target="_blank" rel="noopener">네이버 블로그</a>
     </div>
   </div>`;
 
@@ -46,32 +47,36 @@ function renderAppStore() {
     const cards = APPSTORE_APPS.map(app => {
       const tm = TYPE_META[app.type] || TYPE_META.other;
       const thumbHtml = app.thumb
-        ? `<img class="astore-thumb" src="${app.thumb}" alt="${esc(app.name)}" loading="lazy">`
+        ? `<img class="astore-thumb" src="${esc(app.thumb)}" width="1120" height="630" alt="" loading="lazy" decoding="async">`
         : `<div class="astore-thumb-placeholder">${packageIco}</div>`;
       const authorHtml = app.authorUrl
         ? `<a class="astore-card-author" href="${safeUrl(app.authorUrl)}" target="_blank" rel="noopener noreferrer">${esc(app.author)}</a>`
         : `<span class="astore-card-author">${esc(app.author)}</span>`;
       const tags = (app.tags || []).map(t => `<span class="astore-tag">${esc(t)}</span>`).join('');
-      return `<div class="astore-card">
+      const words = [app.name, app.desc, app.author, ...(app.tags || [])].join(' ');
+      return `<article class="astore-card" data-words="${esc(words)}">
         <div class="astore-thumb-wrap">
           ${thumbHtml}
           ${allWebApps ? '' : `<span class="astore-type-badge" style="color:${tm.color}">${tm.label}</span>`}
         </div>
         <div class="astore-card-body">
-          <div class="astore-card-name">${esc(app.name)}</div>
+          <h3 class="astore-card-name">${esc(app.name)}</h3>
           <div class="astore-card-desc">${esc(app.desc)}</div>
           ${tags ? `<div class="astore-card-tags">${tags}</div>` : ''}
           <div class="astore-card-footer">
             <div class="astore-card-meta"><span>제작</span>${authorHtml}</div>
-            <a class="astore-card-btn" href="${safeUrl(app.url)}" target="_blank" rel="noopener noreferrer">열기 →</a>
+            <div class="astore-actions">${resourceCopy(app)}
+              <a class="astore-card-btn" href="${safeUrl(app.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(app.name)} 열기 (새 탭)">열기 <span aria-hidden="true">↗</span></a>
+            </div>
           </div>
         </div>
-      </div>`;
+      </article>`;
     }).join('');
-    body = `<div class="astore-grid">${cards}${addCard}</div>`;
+    body = catalogControls('appSearch', '웹앱', '이름, 주제, 제작자', APPSTORE_APPS.length)
+      + `<div class="astore-grid">${cards}${addCard}</div>`;
   }
 
-  return `<div class="astore-wrap">${header}${body}</div>`;
+  return `<div class="astore-wrap" data-catalog="웹앱">${header}${body}</div>`;
 }
 
 export { renderAppStore };

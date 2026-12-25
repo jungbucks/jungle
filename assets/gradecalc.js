@@ -140,7 +140,13 @@ function gcToggleAll(key, checked) {
   gcResults = null; gcRerender();
 }
 function gcAddStudent() { gcState.students.push(gcNewStudent()); gcResults = null; gcRerender(); }
-function gcRemoveStudent(id) {
+async function gcRemoveStudent(id) {
+  const student = gcState.students.find(st => st.id === id);
+  if (!student) return;
+  if (student.s1 || student.s2 || student.sp || !student.a1 || !student.a2) {
+    if (!(await uiConfirm('이 행의 점수와 응시 정보를 삭제할까요?', {okLabel:'행 삭제'}))) return;
+    if (!gcState.students.includes(student)) return;
+  }
   gcState.students = gcState.students.filter(st => st.id !== id);
   gcResults = null; gcRerender();
 }
@@ -394,7 +400,7 @@ function gcRowHtml(st, i, dups) {
   };
   const sidDup = dups.has(String(st.sid).trim());
   const examCell = (scoreKey, atKey, sVal, checked) =>
-    `<td class="gc-td-exam${checked ? '' : ' absent'}">
+    `<td data-field="${atKey === 'a1' ? '1차 지필' : '2차 지필'}" class="gc-td-exam${checked ? '' : ' absent'}">
       <div class="gc-exam-cell">
         ${cell(scoreKey, sVal)}
         <label class="gc-attend" title="응시 여부">
@@ -405,13 +411,13 @@ function gcRowHtml(st, i, dups) {
     </td>`;
   return `<tr>
     <td class="gc-td-num">${i + 1}</td>
-    <td class="gc-td-sid"><input type="text" class="gc-cell-input gc-sid-input${sidDup ? ' dup' : ''}" value="${esc(String(st.sid))}"
+    <td class="gc-td-sid" data-field="번호"><input type="text" class="gc-cell-input gc-sid-input${sidDup ? ' dup' : ''}" value="${esc(String(st.sid))}"
       placeholder="번호" aria-label="번호" data-oninput="gc:cell" data-args="${esc(JSON.stringify([i, 'sid']))}"></td>
     ${examCell('s1', 'a1', st.s1, st.a1)}
     ${examCell('s2', 'a2', st.s2, st.a2)}
-    <td class="gc-td-perf">${cell('sp', st.sp)}</td>
+    <td class="gc-td-perf" data-field="수행평가">${cell('sp', st.sp)}</td>
     <td class="gc-td-del">
-      <button class="gc-del-btn" data-onclick="gc:del" data-args="[${st.id}]" aria-label="행 삭제">✕</button>
+      <button class="gc-del-btn" data-onclick="gc:del" data-args="[${st.id}]" aria-label="${esc(rowName)} 행 삭제">✕</button>
     </td>
   </tr>`;
 }
@@ -423,12 +429,12 @@ function gcTableHtml() {
     return `<div class="eval-empty">아직 데이터가 없습니다. <strong>번호 생성</strong>·<strong>＋ 행 추가</strong> 또는 CSV 업로드로 시작하세요.</div>`;
   }
   const dups = gcDupSids();
-  const allHead = (key, label) =>
+  const allHead = (key) =>
     `<label class="gc-attend gc-attend-all" title="이 시험 전체 응시/결시 일괄 선택">
-      <input type="checkbox" ${gcAllAttend(key) ? 'checked' : ''}
+      <input type="checkbox" aria-label="${key === 'a1' ? '1차' : '2차'} 지필 전체 응시" ${gcAllAttend(key) ? 'checked' : ''}
         data-onchange="gc:allAttend" data-args="${esc(JSON.stringify([key]))}">전체 응시</label>`;
   return `<p class="scroll-hint" aria-hidden="true">← 옆으로 밀어 보기</p><div class="gc-table-box scroll-fade">
-    <table class="gc-table">
+    <table class="gc-table gc-input-table">
       <thead>
         <tr>
           <th class="gc-th-num">#</th>
@@ -475,7 +481,7 @@ function gcResultHtml() {
       <p><strong>등급은 석차 백분율이 아니라</strong> '수강자수 × 누적비율'을 반올림한 등급별 누적 인원과 석차(동점 시 ${gcState.tieMode === 'eq' ? '같은 석차' : '중간석차'})를 비교해 정합니다. 그래서 표의 석차 백분율이 66%를 넘어도 3등급일 수 있습니다.</p>
       <p class="gc-basis-cums">이번 계산(${N}명)의 등급별 누적 인원: ${gcGradeCums(N).map((c, i) => `<span><b>${i + 1}등급</b> ${c}명까지</span>`).join('')}</p>
     </div>
-    <p class="scroll-hint" aria-hidden="true">← 옆으로 밀어 보기</p><div class="gc-table-box scroll-fade">
+    <p class="scroll-hint" aria-hidden="true">← 옆으로 밀어 보기</p><div class="gc-table-box scroll-fade" role="region" aria-label="학생별 성적 산출 결과" tabindex="0">
       <table class="gc-table gc-result-table">
         <thead><tr>
           <th>석차</th><th>번호</th><th>환산 총점</th><th>석차 백분율</th><th>최종 등급</th>
@@ -534,16 +540,15 @@ function renderGradeCalc() {
 
     <div class="gc-toolbar">
       <button class="pbtn sec" data-onclick="gc:add">＋ 행 추가</button>
-      <label class="pbtn sec gc-upload-btn">CSV 업로드
-        <input type="file" accept=".csv,text/csv" data-onchange="gc:csvUp" hidden>
-      </label>
+      <button type="button" class="pbtn sec gc-upload-btn" data-onclick="gc:openCsv">CSV 업로드</button>
+      <input id="gcCsvFile" type="file" accept=".csv,text/csv" data-onchange="gc:csvUp" aria-label="성적 CSV 파일" hidden>
       <button class="pbtn sec" data-onclick="gc:csvDown">CSV 양식 내려받기</button>
       <span class="gc-toolbar-spacer"></span>
       <button class="pbtn sec" data-onclick="gc:reset">전체 초기화</button>
       <button class="pbtn pri gc-calc-btn" data-onclick="gc:calc">계산하기</button>
     </div>
     <p class="gc-privacy-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
-      번호·점수는 <strong>저장되지 않고 이 탭에서만</strong> 유지됩니다(개인정보 보호). 보관하려면 CSV로 내려받으세요 — 반영 비율·동점자 설정만 저장됩니다.</p>
+      <span><strong>번호와 점수는 이 탭에서만 유지됩니다.</strong> 보관하려면 CSV로 내려받으세요. 이 브라우저에는 반영 비율과 동점자 설정만 저장됩니다.</span></p>
 
     ${gcTableHtml()}
     ${gcResultHtml()}
@@ -560,6 +565,7 @@ registerActions('click', {
   'gc:del':     function(el, e, id) { gcRemoveStudent(id); },
   'gc:reset':   function() { gcReset(); },
   'gc:calc':    function() { gcCalculate(); },
+  'gc:openCsv': function() { document.getElementById('gcCsvFile')?.click(); },
   'gc:csvDown': function() { gcCsvDownload(); },
   'gc:fill':    function() { gcAutoFill(); },
   'gc:tieMode': function(el, e, mode) { gcSetTieMode(mode); },

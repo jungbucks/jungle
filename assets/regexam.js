@@ -31,9 +31,16 @@ function regExamTarget() {
   const t = ex ? (Number(ex.scoreChoice) || 0) + (Number(ex.scoreEssay) || 0) : 0;
   return t > 0 ? t : 100;
 }
-function regExamSetCount(n) {
+async function regExamSetCount(n, select) {
   const cnt = Math.min(30, Math.max(15, parseInt(n) || 20));
   const cur = regExamState.rows;
+  if (cnt < cur.length && cur.slice(cnt).some(r => r.topic || r.stds.length || r.score || r.level !== '중')) {
+    if (!(await uiConfirm((cnt + 1) + '번부터 ' + cur.length + '번까지 입력한 내용이 지워집니다. 문항 수를 줄일까요?', {okLabel:'문항 줄이기'}))) {
+      select.value = String(cur.length);
+      return;
+    }
+    if (cur !== regExamState.rows) return;
+  }
   if (cnt > cur.length) {
     for (let i = cur.length; i < cnt; i++) cur.push({num:i+1, topic:'', stds:[], level:'중', score:0});
   } else {
@@ -45,7 +52,7 @@ function regExamSetExam(i) { regExamState.examIdx = +i || 0; regExamSave(); regE
 function regExamSet(idx, field, val) {
   regExamState.rows[idx][field] = field === 'score' ? (parseFloat(val) || 0) : val;
   regExamSave();
-  if (field === 'score') regExamUpdateTotal();
+  if (field === 'score' || field === 'level') regExamUpdateTotal();
 }
 function regExamOpenModal(rowIdx) {
   const row = regExamState.rows[rowIdx];
@@ -77,13 +84,40 @@ function regExamRemoveStd(idx, si) {
   regExamState.rows[idx].stds.splice(si, 1);
   regExamSave(); regExamRerender();
 }
-function regExamUpdateTotal() {
-  const total = Math.round(regExamState.rows.reduce((s, r) => s + (parseFloat(r.score) || 0), 0) * 10) / 10;
-  const el = document.getElementById('regExamTotal');
-  if (!el) return;
-  el.textContent = total + '점';
+function examTotals(rows) {
+  const total = Math.round(rows.reduce((sum, r) => sum + (parseFloat(r.score) || 0), 0) * 10) / 10;
   const target = regExamTarget();
-  el.className = 'regexam-total-val' + (Math.abs(total - target) < 0.001 ? ' ok' : total > target ? ' over' : ' under');
+  const diff = Math.round((total - target) * 10) / 10;
+  const matches = diff === 0;
+  const totalCls = 'regexam-total-val ' + (diff === 0 ? 'ok' : diff > 0 ? 'over' : 'under');
+  const hint = '총점이 목표 ' + target + '점' + (diff === 0 ? '과 같습니다.' :
+    diff > 0 ? '보다 ' + diff + '점 많습니다.' : '에 ' + -diff + '점 부족합니다.');
+  const lvStats = { '상': {cnt:0, score:0}, '중': {cnt:0, score:0}, '하': {cnt:0, score:0} };
+  rows.forEach(r => {
+    const lv = r.level || '중';
+    if (lvStats[lv]) { lvStats[lv].cnt++; lvStats[lv].score = Math.round((lvStats[lv].score + (parseFloat(r.score)||0)) * 10) / 10; }
+  });
+  const summaryHtml = ['상','중','하'].map(lv => {
+    const st = lvStats[lv];
+    return `<div class="regexam-sum-item">
+      <span class="regexam-sum-badge" data-level="${lv}">${lv}</span>
+      <span class="regexam-sum-cnt">${st.cnt}문항</span>
+      <span class="regexam-sum-score">${st.score}점</span>
+    </div>`;
+  }).join('<div class="regexam-sum-sep"></div>');
+  return { total, target, totalCls, matches, hint, summaryHtml };
+}
+// 같은 계산 결과로 상단·하단·주변 안내를 모두 바꾼다. 입력칸은 교체하지 않는다.
+function regExamUpdateTotal() {
+  const { total, totalCls, matches, hint, summaryHtml } = examTotals(regExamState.rows);
+  for (const id of ['regExamTotal', 'regExamTotalFoot', 'regExamLiveTotal']) {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = total + '점'; el.className = totalCls; }
+  }
+  const note = document.getElementById('regExamHint');
+  if (note) { note.textContent = hint; note.classList.toggle('warn', !matches); }
+  const summary = document.getElementById('regExamStats');
+  if (summary) summary.innerHTML = summaryHtml;
 }
 function regExamAutoScore() {
   const base = { '상': parseFloat(regExamState.scoreH) || 4, '중': parseFloat(regExamState.scoreM) || 3, '하': parseFloat(regExamState.scoreL) || 2 };
@@ -102,9 +136,7 @@ function regExamRerender() {
 function renderRegExam() {
   const rows = regExamState.rows;
   const cnt  = rows.length;
-  const total = Math.round(rows.reduce((s, r) => s + (parseFloat(r.score) || 0), 0) * 10) / 10;
-  const target = regExamTarget();
-  const totalCls = 'regexam-total-val' + (Math.abs(total - target) < 0.001 ? ' ok' : total > target ? ' over' : ' under');
+  const { total, target, totalCls, matches, hint, summaryHtml } = examTotals(rows);
   const exams = regExamExams(), cur = regExamCurrent();
   const examBar = exams.length
     ? `<div class="regexam-exam-bar"><label class="regexam-cnt-label">어느 정기시험인가요?
@@ -112,41 +144,26 @@ function renderRegExam() {
         <span class="regexam-exam-meta">시험 범위 성취기준 ${cur.linkedCodes.length}개${(Number(cur.scoreChoice) || Number(cur.scoreEssay)) ? ` · 목표 총점 <strong>${target}점</strong> (선택형 ${Number(cur.scoreChoice) || 0} + 논술형 ${Number(cur.scoreEssay) || 0})` : ' · 평가계획에 배점을 넣으면 목표 총점으로 씁니다'}</span></div>`
     : '<p class="regexam-exam-bar regexam-exam-none">평가계획에 정기시험 항목이 없어 과목 전체 성취기준에서 고릅니다. 목표 총점은 100점입니다.</p>';
 
-  const lvStats = { '상': {cnt:0, score:0}, '중': {cnt:0, score:0}, '하': {cnt:0, score:0} };
-  rows.forEach(r => {
-    const lv = r.level || '중';
-    if (lvStats[lv]) { lvStats[lv].cnt++; lvStats[lv].score = Math.round((lvStats[lv].score + (parseFloat(r.score)||0)) * 10) / 10; }
-  });
-  const lvColors = { '상': '#dc2626', '중': '#2563eb', '하': '#16a34a' };
-  const summaryHtml = ['상','중','하'].map(lv => {
-    const st = lvStats[lv];
-    return `<div class="regexam-sum-item">
-      <span class="regexam-sum-badge" style="background:${lvColors[lv]}">${lv}</span>
-      <span class="regexam-sum-cnt">${st.cnt}문항</span>
-      <span class="regexam-sum-score">${st.score}점</span>
-    </div>`;
-  }).join('<div class="regexam-sum-sep"></div>');
-
   const rowsHtml = rows.map((r, i) => {
     const stds = r.stds || [];
     const badgesHtml = stds.map((s, si) =>
       `<span class="regexam-std-badge">${esc(s)}<button class="regexam-std-del" data-onclick="rx:rmStd" data-args="[${i},${si}]" aria-label="${esc(s)} 제거">×</button></span>`
     ).join('');
-    return `<tr>
+    return `<tr data-question="${i}" tabindex="-1">
       <td class="regexam-num">${esc(r.num)}</td>
-      <td><input class="regexam-topic-input" type="text" value="${esc(r.topic||'')}"
+      <td class="regexam-topic-cell"><input class="regexam-topic-input" type="text" value="${esc(r.topic||'')}"
           placeholder="출제 주제" aria-label="${esc(r.num)}번 문항 출제 주제"
           data-onchange="rx:topic" data-args="[${i}]"></td>
       <td class="regexam-stds-cell">
         ${badgesHtml}
-        <button class="regexam-std-add" data-onclick="rx:openModal" data-args="[${i}]">+ 성취기준 선택</button>
+        <button class="regexam-std-add" aria-label="${esc(r.num)}번 문항 성취기준 선택" data-onclick="rx:openModal" data-args="[${i}]">+ 성취기준 선택</button>
       </td>
-      <td>
+      <td data-field="난이도">
         <select class="regexam-level-sel" aria-label="${esc(r.num)}번 문항 난이도" data-onchange="rx:level" data-args="[${i}]">
           ${['상','중','하'].map(lv=>`<option${r.level===lv?' selected':''}>${lv}</option>`).join('')}
         </select>
       </td>
-      <td><input class="regexam-score-input" type="number" min="0" max="100" step="0.5" value="${esc(r.score||'')}"
+      <td data-field="배점(점)"><input class="regexam-score-input" type="number" min="0" max="100" step="0.5" value="${esc(r.score||'')}"
           placeholder="0" aria-label="${esc(r.num)}번 문항 배점"
           data-oninput="rx:score" data-args="[${i}]"></td>
     </tr>`;
@@ -174,7 +191,12 @@ function renderRegExam() {
         <button class="pbtn sec" data-onclick="rx:reset">초기화</button>
       </div>
     </div>
-    <p class="scroll-hint" aria-hidden="true">← 옆으로 밀어 보기</p>
+    <div class="plan-jump exam-jump">
+      <select id="rxJump" data-onchange="rx:jump" aria-label="출제 문항으로 이동"><option value="">문항 이동</option>
+        ${rows.map((r,i) => `<option value="${i}">${esc(r.num)}번 문항</option>`).join('')}
+      </select>
+      <span>총 <strong id="regExamLiveTotal" class="${totalCls}">${total}점</strong> / ${target}점</span>
+    </div>
     <div class="regexam-table-wrap scroll-fade">
       <table class="regexam-table">
         <colgroup><col style="width:48px"><col style="width:22%"><col><col style="width:64px"><col style="width:72px"></colgroup>
@@ -184,14 +206,14 @@ function renderRegExam() {
         <tbody>${rowsHtml}</tbody>
         <tfoot><tr>
           <td colspan="4" style="text-align:right;font-weight:700;padding:8px 12px">합계</td>
-          <td id="regExamTotalFoot" style="font-weight:700;padding:8px 12px;text-align:center;color:${Math.abs(total-target)<0.001?'var(--ok)':total>target?'var(--danger)':'var(--warn)'}">${total}점</td>
+          <td id="regExamTotalFoot" class="${totalCls}">${total}점</td>
         </tr></tfoot>
       </table>
     </div>
-    <p class="regexam-hint${Math.abs(total-target)<0.001?'':' warn'}" role="status">${Math.abs(total-target)<0.001?'✓ 총점이 목표('+target+'점)와 같습니다.':total>target?'⚠ 총점이 목표 '+target+'점보다 '+Math.round((total-target)*10)/10+'점 많습니다.':'⚠ 총점이 목표 '+target+'점에 '+Math.round((target-total)*10)/10+'점 부족합니다.'}</p>
+    <p id="regExamHint" class="regexam-hint${matches?'':' warn'}" role="status">${hint}</p>
     <div class="regexam-summary">
       <span class="regexam-sum-title">난이도별 집계</span>
-      ${summaryHtml}
+      <div id="regExamStats">${summaryHtml}</div>
     </div>
   </div>`;
 }
@@ -215,8 +237,15 @@ registerActions('input', {
   'rx:presetL': function(el) { regExamSetPreset('scoreL', el.value); },
 });
 registerActions('change', {
+  'rx:jump': el => {
+    if (el.value === '') return;
+    const row = document.querySelector('.regexam-table tr[data-question="' + Number(el.value) + '"]');
+    el.value = '';
+    row?.focus({preventScroll:true});
+    row?.scrollIntoView({block:'start', behavior:'instant'});
+  },
   'rx:topic': function(el, e, i) { regExamSet(i, 'topic', el.value); },
   'rx:level': function(el, e, i) { regExamSet(i, 'level', el.value); },
-  'rx:count': function(el) { regExamSetCount(el.value); },
+  'rx:count': function(el) { regExamSetCount(el.value, el); },
   'rx:exam':  function(el) { regExamSetExam(el.value); },
 });

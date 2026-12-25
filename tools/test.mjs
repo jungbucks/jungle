@@ -347,7 +347,7 @@ export function runEvalTests() {
 
 // ── 고교학점제 시뮬레이터: 2022 개정 기본 4학점·카드별 3~5학점 ──
 export function runSimTests() {
-  const { setGrid, hsTotals, hsCopyText, hsSetCredit, grid } = __simTest;
+  const { setGrid, hsTotals, hsCopyText, hsSetCredit, hsPlace, grid } = __simTest;
   let pass = 0; const fails = [];
   const eq = (name, got, want) => { const g = JSON.stringify(got), w = JSON.stringify(want); if (g === w) pass++; else fails.push(name + ': got ' + g + ' · want ' + w); };
   eq('과목 기본 4학점', HS_SUBJECTS.map(s => s.credit), [4, 4, 4, 4, 4, 4]);
@@ -370,6 +370,13 @@ export function runSimTests() {
   hsSetCredit('2-2', 0, 3);
   eq('분반 짝 학점 동기화', grid()['2-1'][0].credit, 3);
   eq('분반 짝 3학점', hsTotals().total, 3);
+  // 먼저 편성한 2학기 과목의 조정 학점을 나중에 만든 1학기 분반에도 적용한다.
+  setGrid({ '3-2': [{ ...e('s3'), credit: 5 }] });
+  hsPlace('3-1', 's3');
+  eq('나중에 추가한 분반의 학점', grid()['3-1'][0].credit, 5);
+  eq('분반 추가로 조정 학점이 바뀌지 않음', hsTotals().total, 5);
+  hsPlace('2-1', 's3');
+  eq('다른 학년은 기본 학점', grid()['2-1'][0].credit, 4);
   setGrid({});
   return { pass, fail: fails.length, fails };
 }

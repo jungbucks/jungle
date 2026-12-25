@@ -255,7 +255,7 @@ function evalCardHtml(item, i, weeks = []) {
     ? item.linkedCodes.map(c =>
         `<span class="eval-badge">${esc(c)}<button class="eval-badge-rm" data-onclick="ev:unlink" data-args="${esc(JSON.stringify([i, c]))}" aria-label="${esc(c)} 연결 해제">×</button></span>`
       ).join('')
-    : `<span style="font-size:12px;color:var(--g300)">연결된 성취기준 없음</span>`;
+    : `<span class="eval-no-links">연결된 성취기준 없음</span>`;
   let scoreHtml = '';
   if (isExam) {
     const sc = Number(item.scoreChoice)||0;
@@ -265,13 +265,13 @@ function evalCardHtml(item, i, weeks = []) {
     const val = v => (v === '' || v == null) ? '' : v;
     scoreHtml = `<div class="eval-score-row">
       <div class="eval-score-field">
-        <span class="eval-score-label">선택형</span>
-        <input class="eval-score-input" type="number" min="0" value="${esc(val(item.scoreChoice))}" placeholder="예) 70" aria-label="${esc(item.name)} 선택형 배점" data-oninput="ev:scoreChoice" data-args="${ai}">
+        <label for="choice_${i}" class="eval-score-label">선택형</label>
+        <input id="choice_${i}" class="eval-score-input" type="number" min="0" value="${esc(val(item.scoreChoice))}" placeholder="예) 70" aria-label="${esc(item.name)} 선택형 배점" data-oninput="ev:scoreChoice" data-args="${ai}">
         <span class="eval-score-unit">점</span>
       </div>
       <div class="eval-score-field">
-        <span class="eval-score-label">논술형</span>
-        <input class="eval-score-input" type="number" min="0" value="${esc(val(item.scoreEssay))}" placeholder="예) 30" aria-label="${esc(item.name)} 논술형 배점" data-oninput="ev:scoreEssay" data-args="${ai}">
+        <label for="essay_${i}" class="eval-score-label">논술형</label>
+        <input id="essay_${i}" class="eval-score-input" type="number" min="0" value="${esc(val(item.scoreEssay))}" placeholder="예) 30" aria-label="${esc(item.name)} 논술형 배점" data-oninput="ev:scoreEssay" data-args="${ai}">
         <span class="eval-score-unit">점</span>
       </div>
       <span class="eval-score-sum${warn?' warn':''}" id="evalScoreSum_${i}" role="status">${evalScoreSumText(tot)}</span>
@@ -281,7 +281,7 @@ function evalCardHtml(item, i, weeks = []) {
   const examIdx = isExam ? evalState.items.slice(0, i).filter(it => it.type === 'exam').length : 0;
   const periodPlaceholder = isExam ? (examPlaceholders[examIdx] || '예) 4월 4주') : '예) 5월 2주';
   const periodHtml = `<div class="eval-period-row">
-    <span class="eval-period-label">평가 시기</span>
+    <label class="eval-period-label" for="evalPeriod_${i}">평가 시기</label>
     <input class="eval-period-input" id="evalPeriod_${i}" type="text" value="${esc(item.period||'')}"
       data-oninput="ev:period" data-args="${ai}"
       placeholder="${periodPlaceholder}" aria-label="${esc(item.name)} 평가 시기">
@@ -290,17 +290,18 @@ function evalCardHtml(item, i, weeks = []) {
   return `<div class="eval-card">
     <div style="display:flex;align-items:center;gap:8px">
       <span class="eval-card-type ${isExam?'exam':'perf'}">${isExam?'정기시험':'수행평가'}</span>
-      <span style="font-size:12px;color:var(--g400)">${esc(item.name)}</span>
+      <label for="evalName_${i}" class="eval-label">평가명</label>
     </div>
-    <input class="eval-card-name" type="text" value="${esc(item.name)}"
+    <input id="evalName_${i}" class="eval-card-name" type="text" value="${esc(item.name)}"
       data-oninput="ev:name" data-args="${ai}" placeholder="평가명 입력">
     <div class="eval-ratio-row">
-      <input class="eval-ratio-input" type="number" required min="0" max="100" step="any" value="${esc(item.ratio ?? '')}"
+      <label class="eval-label" for="evalRatio_${i}">반영 비율</label>
+      <input id="evalRatio_${i}" class="eval-ratio-input" type="number" required min="0" max="100" step="any" value="${esc(item.ratio ?? '')}"
         aria-label="${esc(item.name)} 반영 비율(%)" aria-invalid="${!validPercent(item.ratio)}"
         aria-describedby="ratioNote_${i}" data-onblur="ev:ratio"
         data-oninput="ev:ratio" data-args="${ai}">
       <span class="eval-ratio-label">%</span>
-      ${!isExam ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--g600);cursor:pointer;white-space:nowrap">
+      ${!isExam ? `<label class="eval-essay-label">
         <input type="checkbox" ${item.isEssay?'checked':''} data-onchange="ev:essay" data-args="${ai}" style="cursor:pointer">논술형</label>` : ''}
       <button class="eval-link-btn" data-onclick="ev:openModal" data-args="${ai}">성취기준 연결 ＋</button>
     </div>
@@ -308,8 +309,8 @@ function evalCardHtml(item, i, weeks = []) {
     ${scoreHtml}
     <div class="eval-badges">${badgesHtml}</div>
     <div>
-      <span class="eval-element-label">평가 요소</span>
-      <textarea class="eval-element-textarea" data-oninput="ev:elements" data-args="${ai}"
+      <label class="eval-element-label" for="evalElements_${i}">평가 요소</label>
+      <textarea id="evalElements_${i}" class="eval-element-textarea" aria-label="${i + 1}번째 평가 요소" data-oninput="ev:elements" data-args="${ai}"
         placeholder="예) 기계학습 원리 이해하기">${esc(item.elements||'')}</textarea>
     </div>
     ${periodHtml}
@@ -332,12 +333,12 @@ function renderEvalPlan() {
       <div class="eval-settings-title">평가 설정 <span class="eval-settings-sub">과목·학기는 위 기준을 따릅니다</span></div>
       <div class="eval-settings-row eval-import-row">
         <button class="pbtn sec" data-onclick="ev:importOpen">수업계획에서 가져오기</button>
-        <span class="eval-import-hint">같은 과목·학기 수업계획의 정기시험 주·수행평가 주를 평가 항목 후보로 만듭니다</span>
+        <span class="eval-import-hint">수업계획에 표시한 정기시험과 수행평가 주차를 미리 보고 가져옵니다.</span>
       </div>
       <div class="eval-settings-row">
         <div class="eval-field">
-          <span class="eval-label">정기시험 횟수 (0~2)</span>          
-          <input type="number" class="eval-number" min="0" max="2" value="${esc(evalState.examCount)}" data-oninput="ev:examCount">
+          <label class="eval-label" for="evExamCount">정기시험 횟수 (0~2)</label>
+          <input id="evExamCount" type="number" class="eval-number" min="0" max="2" value="${esc(evalState.examCount)}" data-oninput="ev:examCount">
         </div>
         <div class="eval-field" id="evalExamKindField"${evalState.examCount === 1 ? '' : ' hidden'}>
           <span class="eval-label">어느 시험인가요?</span>
@@ -347,10 +348,10 @@ function renderEvalPlan() {
           </div>
         </div>        
         <div class="eval-field">          
-          <span class="eval-label">수행평가 개수 (1~5)</span>          
-          <input type="number" class="eval-number" min="1" max="5" value="${esc(evalState.perfCount)}" data-oninput="ev:perfCount">
+          <label class="eval-label" for="evPerfCount">수행평가 개수 (1~5)</label>
+          <input id="evPerfCount" type="number" class="eval-number" min="1" max="5" value="${esc(evalState.perfCount)}" data-oninput="ev:perfCount">
         </div>        
-        <div class="eval-field" style="flex-direction:row;gap:8px;align-items:center">          
+        <div class="plan-actions">
           <button class="eval-gen-btn" data-onclick="ev:generate">평가 항목 생성</button>
           <button class="pbtn pri" data-onclick="ev:preview"
             ${!evalState.generated || !evalState.items.length ? 'disabled' : ''}>표 미리보기</button>

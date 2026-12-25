@@ -96,7 +96,19 @@ export function rubricOpenModal(extraCodes = []) {
     }
   });
 }
-function rubricSetEvalName(v)  { rubricState.evalName = v; rubricSave(); }
+function rubricSetEvalName(v)  { rubricState.evalName = v; rubricSave(); rubricUpdateLabel('rubricNameView', v); }
+function rubricUpdateLabel(id, value) {
+  const output = document.getElementById(id);
+  if (output) output.textContent = value || '미입력';
+}
+function rubricScoreList(entries) {
+  return entries.flatMap(entry => entry.rows.map(row => parseInt(row.score)))
+    .filter(Number.isFinite).sort((a,b) => b - a).map(s => s + '점').join(' · ') || '미입력';
+}
+function rubricMaxLabel(entry) {
+  const max = entry.rows.reduce((m, row) => Math.max(m, parseInt(row.score) || 0), 0);
+  return max ? '최고 ' + max + '점' : '';
+}
 function refreshRubricPreview() {
   const preview = document.querySelector('.rubric-preview-area');
   if (!preview) return;
@@ -106,18 +118,30 @@ function refreshRubricPreview() {
 }
 function rubricSetTotal(v)     { rubricState.totalScore = v; rubricSave(); refreshRubricPreview(); }
 function rubricSetBase(v)      { rubricState.baseScore = v; rubricSave(); refreshRubricPreview(); }
-function rubricSetTask(v)      { rubricState.task = v; rubricSave(); }
+function rubricSetTask(v)      { rubricState.task = v; rubricSave(); rubricUpdateLabel('rubricTaskView', v); }
 function rubricAddRow(code) {
   const entry = (rubricState.rubricRows || []).find(function(r) { return r.code === code; });
   if (entry) { entry.rows.push({ score: '', text: '' }); rubricSave(); rubricRerender(); }
 }
-function rubricRemoveRow(code, idx) {
+async function rubricRemoveRow(code, idx) {
   const entry = (rubricState.rubricRows || []).find(function(r) { return r.code === code; });
-  if (entry && entry.rows.length > 1) { entry.rows.splice(idx, 1); rubricSave(); rubricRerender(); }
+  const row = entry?.rows[idx];
+  if (!row || entry.rows.length < 2) return;
+  if ((row.score || row.text) && !(await uiConfirm((idx + 1) + '행에 입력한 점수와 채점기준을 삭제할까요?', {okLabel:'행 삭제'}))) return;
+  if (entry.rows[idx] !== row || !rubricState.rubricRows.includes(entry)) return;
+  entry.rows.splice(idx, 1);
+  rubricSave();
+  rubricRerender();
 }
 function rubricSetRowScore(code, idx, v) {
   const entry = (rubricState.rubricRows || []).find(function(r) { return r.code === code; });
-  if (entry && entry.rows[idx] !== undefined) { entry.rows[idx].score = v; rubricSave(); }
+  if (!entry?.rows[idx]) return;
+  entry.rows[idx].score = v;
+  rubricSave();
+  const entries = rubricState.rubricRows;
+  rubricUpdateLabel('rubricScores', rubricScoreList(entries));
+  const label = document.querySelectorAll('.rubric-row-max')[entries.indexOf(entry)];
+  if (label) label.textContent = rubricMaxLabel(entry);
 }
 function rubricSetRowText(code, idx, v) {
   const entry = (rubricState.rubricRows || []).find(function(r) { return r.code === code; });
@@ -242,13 +266,9 @@ function rubricBuildTableHTML(target) {
 function renderRubric() {
   const codes  = rubricState.selectedCodes;
   const LEVELS = ['A','B','C','D','E'];
-  const subj   = SUBJECTS[rubricState.subjectIdx] || SUBJECTS[1];
-  const accent = subj.accent;
-  const aLight = subj.aLight;
-
   const selectedBadges = codes.length
     ? codes.map(function(c) {
-        return '<span class="lp-code-badge" style="background:' + aLight + ';color:' + accent + '">' + esc(c)
+        return '<span class="lp-code-badge rubric-code-badge">' + esc(c)
           + '<button class="lp-code-del" data-onclick="rubric:removeCode" data-args="' + esc(JSON.stringify([c])) + '" aria-label="' + esc(c) + ' 제거">×</button></span>';
       }).join('')
     : '<span class="eval-std-empty-hint">선택된 성취기준이 없습니다</span>';
@@ -260,25 +280,25 @@ function renderRubric() {
     + '<div class="eval-settings-row">'
     + '<div class="eval-field"><span class="eval-label">성취기준</span>'
     + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
-    + '<button class="pbtn sec" data-onclick="rubric:openModal">+ 선택</button>'
+    + '<button class="pbtn sec" data-onclick="rubric:openModal">성취기준 선택</button>'
     + '<div style="display:flex;flex-wrap:wrap;gap:4px">' + selectedBadges + '</div>'
     + '</div></div>'
     + '</div>'
     + '<div class="eval-settings-row">'
-    + '<div class="eval-field"><span class="eval-label">평가 영역명</span>'
-    + '<input class="eval-input-text" type="text" value="' + esc(rubricState.evalName) + '" data-oninput="rubric:evalName" placeholder="예: 알고리즘 설계 프로젝트"></div>'
-    + '<div class="eval-field"><span class="eval-label">영역만점</span>'
-    + '<input class="eval-number" type="number" min="1" value="' + esc(String(rubricState.totalScore)) + '" data-oninput="rubric:total" placeholder="예: 20"></div>'
-    + '<div class="eval-field"><span class="eval-label">기본점수</span>'
-    + '<input class="eval-number" type="number" min="0" value="' + esc(String(rubricState.baseScore)) + '" data-oninput="rubric:base" placeholder="예: 5"></div>'
+    + '<div class="eval-field"><label class="eval-label" for="rubricName">평가 영역명</label>'
+    + '<input class="eval-input-text" id="rubricName" type="text" value="' + esc(rubricState.evalName) + '" data-oninput="rubric:evalName" placeholder="예: 알고리즘 설계 프로젝트"></div>'
+    + '<div class="eval-field"><label class="eval-label" for="rubricTotal">영역만점</label>'
+    + '<input class="eval-number" id="rubricTotal" type="number" min="1" value="' + esc(String(rubricState.totalScore)) + '" data-oninput="rubric:total" placeholder="예: 20"></div>'
+    + '<div class="eval-field"><label class="eval-label" for="rubricBase">기본점수</label>'
+    + '<input class="eval-number" id="rubricBase" type="number" min="0" value="' + esc(String(rubricState.baseScore)) + '" data-oninput="rubric:base" placeholder="예: 5"></div>'
     + '</div>'
     + '<div class="eval-settings-row">'
-    + '<div class="eval-field" style="flex:1"><span class="eval-label">수행과제</span>'
-    + '<textarea class="eval-element-textarea" style="height:56px" data-oninput="rubric:task" placeholder="수행과제를 입력하세요">' + esc(rubricState.task) + '</textarea></div>'
+    + '<div class="eval-field" style="flex:1"><label class="eval-label" for="rubricTask">수행과제</label>'
+    + '<textarea class="eval-element-textarea" id="rubricTask" style="height:56px" data-oninput="rubric:task" placeholder="수행과제를 입력하세요">' + esc(rubricState.task) + '</textarea></div>'
     + '</div>'
     + '<div class="eval-settings-row">'
     + '<button class="eval-gen-btn" data-onclick="rubric:generate">루브릭 생성</button>'
-    + '<button class="pbtn sec" data-onclick="rubric:reset" style="margin-left:8px">초기화</button>'
+    + '<button class="pbtn sec" data-onclick="rubric:reset">초기화</button>'
     + '</div>'
     + '</div>';
 
@@ -291,112 +311,57 @@ function renderRubric() {
     const total = parseInt(rubricState.totalScore) || 0;
     const base  = parseInt(rubricState.baseScore)  || 0;
 
-    // ── 표1: 성취기준별 성취수준표 ──
-    const t1rows = codes.map(function(code) {
-      const lvls = (ALL_ITEMS[code] || {}).levels || {};
-      const txt = findTextByCode(code);
-      return LEVELS.map(function(lv, li) {
-        const cc = li === 0
-          ? '<td class="rubric-code-cell" rowspan="5" style="background:' + aLight + ';color:' + accent
-            + ';vertical-align:middle;word-break:keep-all;min-width:120px;font-size:12px;padding:8px">'
-            + '<strong>' + esc(code) + '</strong>'
-            + (txt ? '<br><span style="font-weight:400;font-size:14px;color:var(--g700)">' + esc(txt) + '</span>' : '')
-            + '</td>'
-          : '';
-        return '<tr>' + cc
-          + '<td class="rubric-th-grade" style="font-weight:700;background:' + aLight + ';color:' + accent + '">' + lv + '</td>'
-          + '<td class="rubric-level-cell">' + esc(lvls[lv] || '') + '</td></tr>';
-      }).join('');
-    }).join('');
+    // 화면은 기준별로 읽고 편집한다. 문서 붙여넣기는 rubricBuildTableHTML의 독립 표를 사용한다.
+    const table1 = `<section class="rubric-table-wrap" aria-labelledby="rubricLevelsTitle">
+      <h3 id="rubricLevelsTitle" class="rubric-table-title">성취기준별 성취수준</h3>
+      <dl class="rubric-meta">
+        <div><dt>평가 영역명</dt><dd id="rubricNameView">${esc(rubricState.evalName || '미입력')}</dd></div>
+        <div><dt>영역 만점</dt><dd>${total}점</dd></div>
+        <div><dt>학기</dt><dd>${esc(rubricState.semester)}학기</dd></div>
+        <div><dt>수행과제</dt><dd id="rubricTaskView">${esc(rubricState.task || '미입력')}</dd></div>
+      </dl>
+      ${codes.map(code => {
+        const levels = ALL_ITEMS[code]?.levels || {};
+        return `<details class="rubric-levels" open>
+          <summary><strong>${esc(code)}</strong> ${esc(findTextByCode(code))}</summary>
+          <dl>${LEVELS.map(lv => `<div><dt>${lv}</dt><dd>${esc(levels[lv] || '—')}</dd></div>`).join('')}</dl>
+        </details>`;
+      }).join('')}
+    </section>`;
 
-    const table1 = '<div class="rubric-table-wrap">'
-      + '<div class="rubric-table-title">① 성취기준별 성취수준표</div>'
-      + '<table class="rubric-table">'
-      + '<colgroup><col style="width:22%"><col style="width:4%"><col></colgroup>'
-      + '<tbody>'
-      + '<tr><td colspan="3" style="border:1px solid #d1d5db;padding:6px 10px;background:#f9fafb">'
-      + '<span style="font-weight:700;margin-right:8px">평가 영역명</span>' + esc(rubricState.evalName)
-      + '&emsp;<span style="font-weight:700;margin-right:8px">영역만점</span>' + total + '점'
-      + '&emsp;<span style="font-weight:700;margin-right:8px">학기</span>' + rubricState.semester + '학기'
-      + '</td></tr>'
-      + '<tr><td colspan="3" style="border:1px solid #d1d5db;padding:6px 10px;background:#f9fafb">'
-      + '<span style="font-weight:700;margin-right:8px">수행과제</span>' + esc(rubricState.task)
-      + '</td></tr>'
-      + '<tr>'
-      + '<th class="rubric-th-code" style="background:' + accent + ';color:#fff">성취기준</th>'
-      + '<th class="rubric-th-grade" style="background:' + accent + ';color:#fff">등급</th>'
-      + '<th class="rubric-th-level" style="background:' + accent + ';color:#fff">성취기준별 성취수준</th>'
-      + '</tr>'
-      + t1rows
-      + '</tbody></table></div>';
-
-    // ── 표2: 세부 채점 루브릭 ──
     const rr = rubricState.rubricRows || [];
-    const allScores = [];
-    rr.forEach(function(e) {
-      e.rows.forEach(function(r) { const s=parseInt(r.score); if(!isNaN(s)) allScores.push(s); });
-    });
-    allScores.sort(function(a,b){ return b-a; });
-
-    const t2rows = rr.map(function(entry) {
-      const txt = findTextByCode(entry.code);
-      const maxS = entry.rows.reduce(function(m,r){ return Math.max(m, parseInt(r.score)||0); }, 0);
-      const aCode = esc(JSON.stringify([entry.code]));
-      const label = (txt || entry.code) + (maxS > 0 ? '(' + maxS + '점)' : '');
-      const span = entry.rows.length + 1;
-
-      const rowsHtml = entry.rows.map(function(row, ri) {
-        const aRow = esc(JSON.stringify([entry.code, ri]));
-        const first = ri === 0
-          ? '<td class="rubric-eval-cell" rowspan="' + span + '">'
-            + '<div style="font-weight:600;font-size:13px;margin-bottom:6px">' + esc(label) + '</div>'
-            + '<button class="lp-add-std" data-onclick="rubric:addRow" data-args="' + aCode + '">+ 행 추가</button>'
-            + '</td>'
-          : '';
-        return '<tr>' + first
-          + '<td style="border:1px solid #d1d5db;padding:4px 6px;text-align:center;white-space:nowrap;vertical-align:middle">'
-          + '<input type="number" class="rubric-score-input" min="0" value="' + esc(String(row.score))
-          + '" data-oninput="rubric:rowScore" data-args="' + aRow + '" style="width:52px">점'
-          + '</td>'
-          + '<td style="border:1px solid #d1d5db;padding:4px 6px;vertical-align:middle">'
-          + '<div style="display:flex;align-items:center;gap:4px">'
-          + '<input type="text" class="rubric-text-input" value="' + esc(String(row.text))
-          + '" data-oninput="rubric:rowText" data-args="' + aRow + '" placeholder="채점기준을 입력하세요" style="flex:1;min-width:0">'
-          + (entry.rows.length > 1 ? '<button class="lp-code-del" data-onclick="rubric:removeRow" data-args="' + aRow + '" aria-label="' + (ri+1) + '번 행 삭제" style="color:var(--danger);flex-shrink:0">×</button>' : '')
-          + '</div></td></tr>';
-      }).join('');
-
-      const baseRow = '<tr class="rubric-base-row">'
-        + '<td style="border:1px solid #d1d5db;padding:4px 6px;text-align:center;vertical-align:middle;white-space:nowrap">'
-        + '<strong>' + base + '점</strong><br><span style="font-size:10px;color:var(--warn-dark)">(기본점수)</span>'
-        + '</td>'
-        + '<td style="border:1px solid #d1d5db;padding:4px 6px;vertical-align:middle">'
-        + '<input type="text" class="rubric-text-input" value="' + esc(entry.baseText || '')
-        + '" data-oninput="rubric:baseText" data-args="' + aCode + '" style="width:100%">'
-        + '</td></tr>';
-      return rowsHtml + baseRow;
-    }).join('');
-
-    const footerStr = allScores.map(function(s){ return s+'점'; }).join('  ');
-    const footer = '<tr style="background:#f3f4f6;font-weight:600">'
-      + '<td style="border:1px solid #d1d5db;padding:6px 10px;text-align:center">합산 배점</td>'
-      + '<td colspan="2" style="border:1px solid #d1d5db;padding:6px 10px;font-size:12px">'
-      + footerStr
-      + (base ? '&emsp;<span style="background:#FEF9C3;border-radius:4px;padding:2px 8px">기본점수: ' + base + '점</span>' : '')
-      + '</td></tr>';
-
-    const table2 = '<div class="rubric-table-wrap">'
-      + '<div class="rubric-table-title">② 세부 채점 루브릭</div>'
-      + '<table class="rubric-table">'
-      + '<colgroup><col style="width:22%"><col style="width:10%"><col></colgroup>'
-      + '<thead><tr>'
-      + '<th class="rubric-th-code" style="background:' + accent + ';color:#fff">평가요소</th>'
-      + '<th class="rubric-th-grade" style="background:' + accent + ';color:#fff">배점</th>'
-      + '<th class="rubric-th-level" style="background:' + accent + ';color:#fff">수행수준 (채점기준)</th>'
-      + '</tr></thead>'
-      + '<tbody>' + t2rows + '</tbody>'
-      + '<tfoot>' + footer + '</tfoot>'
-      + '</table></div>';
+    const table2 = `<section class="rubric-table-wrap" aria-labelledby="rubricEditTitle">
+      <h3 id="rubricEditTitle" class="rubric-table-title">세부 채점 루브릭</h3>
+      ${rr.map((entry, index) => {
+        const aCode = esc(JSON.stringify([entry.code]));
+        const name = esc(entry.code);
+        return `<section class="rubric-edit" aria-labelledby="rubricEntry_${index}">
+          <h4 id="rubricEntry_${index}"><strong>${name}</strong> ${esc(findTextByCode(entry.code) || '')}
+            <span class="rubric-row-max">${rubricMaxLabel(entry)}</span>
+          </h4>
+          ${entry.rows.map((row, ri) => {
+            const aRow = esc(JSON.stringify([entry.code, ri]));
+            const prefix = name + ' ' + (ri + 1) + '행 ';
+            return `<div class="rubric-edit-row">
+              <label>배점(점)
+                <input type="number" class="rubric-score-input" min="0" value="${esc(String(row.score))}"
+                  aria-label="${prefix}배점(점)" data-oninput="rubric:rowScore" data-args="${aRow}">
+              </label>
+              <label>채점기준
+                <textarea rows="2" class="rubric-text-input" aria-label="${prefix}채점기준"
+                  data-oninput="rubric:rowText" data-args="${aRow}">${esc(String(row.text))}</textarea>
+              </label>
+              ${entry.rows.length > 1 ? `<button class="rubric-remove" data-onclick="rubric:removeRow" data-args="${aRow}" aria-label="${prefix}삭제">삭제</button>` : ''}
+            </div>`;
+          }).join('')}
+          <button class="pbtn sec" data-onclick="rubric:addRow" data-args="${aCode}" aria-label="${name} 행 추가">+ 행 추가</button>
+          <label class="rubric-base-label">기본점수 ${base}점
+            <textarea rows="2" class="rubric-text-input" aria-label="${name} 기본점수 기준" data-oninput="rubric:baseText" data-args="${aCode}">${esc(entry.baseText || '')}</textarea>
+          </label>
+        </section>`;
+      }).join('')}
+      <p class="rubric-breakdown">합산 배점 <span id="rubricScores" role="status">${rubricScoreList(rr)}</span> · 기본점수 ${base}점</p>
+    </section>`;
 
     const t1block = '<div class="rubric-table-block">'
       + table1

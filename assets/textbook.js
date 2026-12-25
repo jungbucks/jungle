@@ -211,7 +211,11 @@ function textbookScroll() { return textbookView?.scroll || 0; }
 function tbSwitch(n) {
   document.getElementById('tbPanel1').style.display = n === 1 ? '' : 'none';
   document.getElementById('tbPanel2').style.display = n === 2 ? '' : 'none';
-  document.querySelectorAll('.msub-tab').forEach((t, i) => t.classList.toggle('active', i + 1 === n));
+  document.querySelectorAll('.msub-tab').forEach((t, i) => {
+    const selected = i + 1 === n;
+    t.classList.toggle('active', selected);
+    t.setAttribute('aria-pressed', String(selected));
+  });
 }
 
 function tbkJump(id) {
@@ -340,8 +344,8 @@ function renderTextbook() {
     <p class="ov-sub">2022 개정 교육과정 교과서·고시외 과목</p>
   </div>
   <div class="msub-tabbar">
-    <button class="msub-tab active" data-onclick="tb:switch" data-args="[1]">중·고 인정 교과서</button>
-    <button class="msub-tab" data-onclick="tb:switch" data-args="[2]">고시외 과목</button>
+    <button class="msub-tab active" aria-pressed="true" data-onclick="tb:switch" data-args="[1]">중·고 인정 교과서</button>
+    <button class="msub-tab" aria-pressed="false" data-onclick="tb:switch" data-args="[2]">고시외 과목</button>
   </div>
   <div id="tbPanel1">
     <div class="rs-search"><label for="tbkSearch">교과서 검색</label><div class="rs-search-row"><input id="tbkSearch" type="search" placeholder="출판사·저자 이름 (예: 길벗, 김현철)" data-oninput="tb:search"></div></div>

@@ -16,13 +16,12 @@ function dacInit() {
 
 function renderDsAiCompare() {
   return `<div id="ds-ai-compare">
-  <header>
-    <span class="dac-eyebrow">선택과목 비교</span>
-    <h2 class="dac-h2">데이터 과학 vs 인공지능 기초</h2>
-    <p class="dac-sub">두 과목은 비슷해 보이지만 목표가 다릅니다. 무엇이 같고 무엇이 다른지 나란히 놓고 비교했습니다.</p>
+  <header class="ov-head">
+    <h2 class="ov-h2">데이터 과학 vs 인공지능 기초</h2>
+    <p class="ov-sub">같은 데이터로 한쪽은 현상을 분석하고 다른 쪽은 모델을 학습시킵니다. 수업의 결과물은 어떻게 달라질까요?</p>
   </header>
 
-  <section class="dac-block" style="margin-top:24px;">
+  <section class="dac-block dac-opening">
     <div class="dac-defs">
       <div class="dac-def is-ds">
         <div class="tag"><span class="dot dot-ds"></span>데이터 과학</div>
@@ -233,60 +232,95 @@ function renderDsAiCompare() {
 </div>`;
 }
 
-function renderSubjectGuide() {
-  const cards = [
-    { level:'입문',    score:2.0, pct:40,  color:'#74a4ec', bg:'#f1f6ff', border:'#e0eafc', name:'고등학교 정보',     desc:'정보의 기초 개념과 디지털 소양을 다루는 입문 과목으로 부담이 적습니다.' },
-    { level:'입문',    score:2.0, pct:40,  color:'#6b86e8', bg:'#eef2ff', border:'#dde3fb', name:'소프트웨어와 생활', desc:'일상 속 소프트웨어 활용 중심의 교양형 과목으로 진입 장벽이 낮습니다.' },
-    { level:'기초',    score:2.5, pct:50,  color:'#7a6ae6', bg:'#efedff', border:'#e0dcfb', name:'프로그래밍',         desc:'기본 코딩 문법과 알고리즘 입문을 배우며 실습 비중이 늘어납니다.' },
-    { level:'중급',    score:3.0, pct:60,  color:'#9a55d8', bg:'#f4ecfd', border:'#e8dcf8', name:'데이터 과학',       desc:'데이터 수집·분석·시각화를 다루며 통계적 사고와 도구 활용이 필요합니다.' },
-    { level:'고급',    score:4.0, pct:80,  color:'#c0399f', bg:'#f9eaf6', border:'#f1d8ee', name:'인공지능 기초',     desc:'AI 원리와 머신러닝 개념을 배우며 수학적·논리적 이해가 요구됩니다.' },
-    { level:'최고난도', score:5.0, pct:100, color:'#d61e54', bg:'#fce7ec', border:'#f7cdd7', name:'정보과학',          desc:'고난도 알고리즘과 자료구조를 깊이 다루며 탄탄한 프로그래밍 실력이 필수입니다.' },
-  ];
-  const steps = [
-    { step:1, color:'#74a4ec', bg:'#f1f6ff', label:'고등학교 정보' },
-    { step:2, color:'#7a6ae6', bg:'#eef0ff', label:'소프트웨어와 생활 · 프로그래밍' },
-    { step:3, color:'#9a55d8', bg:'#f4ecfd', label:'데이터 과학' },
-    { step:4, color:'#c0399f', bg:'#f9eaf6', label:'인공지능 기초' },
-    { step:5, color:'#d61e54', bg:'#fce7ec', label:'정보과학' },
-  ];
-  const cardsHtml = cards.map(c => `
-    <div class="sguide-card" style="background:${c.bg};border-color:${c.border};border-top-color:${c.color}">
-      <div class="sguide-card-top">
-        <span class="sguide-level" style="color:${c.color}">${c.level}</span>
-        <span class="sguide-score-badge" style="color:${c.color};background:${c.border}">난이도 ${c.score.toFixed(1)}</span>
-      </div>
-      <h3 class="sguide-card-name">${c.name}</h3>
-      <div class="sguide-stars">
-        <div class="sguide-stars-bg">★★★★★
-          <div class="sguide-stars-fill" style="color:${c.color};width:${c.pct}%">★★★★★</div>
-        </div>
-        <span class="sguide-stars-num" style="color:${c.color}">${c.score.toFixed(1)}</span>
-      </div>
-      <p class="sguide-card-desc">${c.desc}</p>
-    </div>`).join('');
-  const stepsHtml = steps.map((s, i) => `
-    <div class="sguide-step-item">
-      <div class="sguide-step-box" style="background:${s.bg};border-color:${s.color}">
-        <div class="sguide-step-label" style="color:${s.color}">STEP ${s.step}</div>
-        <div class="sguide-step-name">${s.label}</div>
-      </div>
-      ${i < steps.length - 1 ? '<div class="sguide-step-arrow">→</div>' : ''}
-    </div>`).join('');
-  return `<div class="sguide-wrap" style="--dac-accent:#2563EB;--dac-soft:#EFF6FF">
+// 아래 난이도와 순서는 제작자의 참고 의견. 영역별 개수와 분류는 교육과정 데이터에서 직접 읽는다.
+const guideSubjects = [
+  { id:'high', step:1, score:2, level:'입문', desc:'정보의 기초 개념과 디지털 소양을 두루 다룹니다.' },
+  { id:'sw', step:2, score:2, level:'입문', desc:'일상 속 소프트웨어를 활용해 창작하고 문제를 해결합니다.' },
+  { id:'prog', step:2, score:2.5, level:'기초', desc:'기초 문법부터 프로그램을 설계하고 구현하는 실습까지 이어집니다.' },
+  { id:'ds', step:3, score:3, level:'중급', desc:'데이터를 모으고 분석하고 시각화하며 통계적 사고를 기릅니다.' },
+  { id:'ai', step:4, score:4, level:'고급', desc:'인공지능과 기계학습의 원리를 익히고 프로젝트에 적용합니다.' },
+  { id:'cs', step:5, score:5, level:'최고난도', desc:'자료 구조와 알고리즘을 깊이 다뤄 프로그래밍 경험이 도움이 됩니다.' },
+];
+
+function guideCourses() {
+  return guideSubjects.map(entry => {
+    const subject = SUBJECTS.find(s => s.id === entry.id);
+    const total = subject.domains.reduce((n,d) => n + d.items.length, 0);
+    return {...entry, name:subject.name, category:subject.level, domains:subject.domains, total};
+  });
+}
+
+function guideChart(course, side) {
+  return `<section class="guide-chart" aria-labelledby="guideName_${side}" data-course="${course.id}">
     <header>
-      <span class="dac-eyebrow">선택과목 가이드</span>
-      <h2 class="dac-h2">고등학교 선택과목 가이드</h2>
-      <p class="dac-sub">6개 과목의 성취기준 분석을 통한 (주관적) 난이도 순 정리 · 색이 진할수록 난이도 높음</p>
+      <span>${esc(course.category)}</span>
+      <h3 id="guideName_${side}">${esc(course.name)}</h3>
+      <p>${course.domains.length}개 영역 · 성취기준 <strong>${course.total}개</strong></p>
     </header>
-    <div class="sguide-grid">${cardsHtml}</div>
-    <div class="sguide-flow-section">
-      <span class="dac-eyebrow">수강 순서</span>
-      <h2 class="dac-h2">수강 권장 순서</h2>
-      <p class="dac-sub" style="margin-bottom:20px">선생님 학교 사정 및 교육관, 학생 수요에 따라 얼마든지 달라질 수 있습니다. <span style="color:var(--g400)">(단순 참고용, 정해진 룰 아님)</span></p>
-      <div class="sguide-steps">${stepsHtml}</div>
+    <ul>${course.domains.map(d => `<li>
+      <span>${esc(d.name)}</span>
+      <span class="guide-dots" aria-hidden="true">${'<i></i>'.repeat(d.items.length)}</span>
+      <strong>${d.items.length}개</strong>
+    </li>`).join('')}</ul>
+    <p>${esc(course.desc)}</p>
+  </section>`;
+}
+
+function guideComparison(courses, first, second) {
+  const [a,b] = [first,second].map(id => courses.find(c => c.id === id));
+  const count = a.total === b.total
+    ? `두 과목 모두 성취기준이 ${a.total}개입니다.`
+    : `성취기준 수는 ${esc(a.name)} ${a.total}개, ${esc(b.name)} ${b.total}개입니다.`;
+  return `<p class="guide-status" role="status">${count} <span><i aria-hidden="true"></i> 점 하나에 성취기준 1개</span></p>
+    <div class="guide-pair">${guideChart(a,'a')}${guideChart(b,'b')}</div>`;
+}
+
+function renderSubjectGuide() {
+  const courses = guideCourses();
+  const picker = (label, id, selected) => `<label for="${id}">${label}
+    <select id="${id}" data-onchange="ov:guide" aria-controls="guideComparison">
+      ${courses.map(c => `<option value="${c.id}"${c.id===selected?' selected':''}>${esc(c.name)}</option>`).join('')}
+    </select>
+  </label>`;
+  const rows = courses.map(c => `<li>
+      <span class="guide-step">${c.step}단계</span>
+      <div><strong>${esc(c.name)}</strong><p>${esc(c.desc)}</p></div>
+      <span class="guide-level">${c.level} <span>${c.score.toFixed(1)} / 5</span></span>
+    </li>`).join('');
+  return `<div class="sguide-wrap">
+    <header class="ov-head">
+      <h2 class="ov-h2">고등학교 선택과목 가이드</h2>
+      <p class="ov-sub">${courses.length}개 과목 중 두 과목을 골라 어떤 영역을 배우는지 비교해 보세요.</p>
+    </header>
+    <div class="guide-pickers">
+      ${picker('첫 번째 과목', 'guideFirst', 'ds')}
+      ${picker('비교할 과목', 'guideSecond', 'ai')}
     </div>
+    <div id="guideComparison">${guideComparison(courses, 'ds', 'ai')}</div>
+    <p class="guide-note">성취기준 수는 수업 시수나 난이도를 뜻하지 않습니다.</p>
+    <section class="guide-path">
+      <h3>수강 권장 순서와 난이도</h3>
+      <p>정글 제작자가 제안하는 한 가지 순서입니다. 같은 단계의 과목은 관심에 따라 고르세요. 난이도는 5점 만점의 주관적인 평가입니다.</p>
+      <ol>${rows}</ol>
+      <button type="button" class="guide-action" data-onclick="app:ovSubtab" data-args='["simulator"]'>학기별로 과목 배치하기 <span aria-hidden="true">→</span></button>
+    </section>
   </div>`;
 }
+
+function updateSubjectGuide(select) {
+  const first = document.getElementById('guideFirst');
+  const second = document.getElementById('guideSecond');
+  const charts = document.getElementById('guideComparison');
+  // 이미 반대편에 있는 과목을 고르면 둘의 자리를 맞바꾼다.
+  if (first.value === second.value) {
+    const side = select === first ? 0 : 1;
+    const previous = charts.querySelectorAll('[data-course]')[side].dataset.course;
+    (side ? first : second).value = previous;
+  }
+  charts.innerHTML = guideComparison(guideCourses(), first.value, second.value);
+}
+
+registerActions('change', {'ov:guide': updateSubjectGuide});
 
 function renderCompare(compareSubtab = 'standards') {
   const mid  = SUBJECTS.find(s => s.id === 'middle');
@@ -311,7 +345,6 @@ function renderCompare(compareSubtab = 'standards') {
     { key: 'elements',  label: '핵심요소별 비교' },
   ];
   const toggleHtml = `<div class="ov-head">
-    <span class="ov-eyebrow">중·고 비교</span>
     <h2 class="ov-h2">중·고 정보 교육과정 비교</h2>
     <p class="ov-sub">같은 영역을 중학교 정보·고등학교 정보의 성취기준과 핵심요소로 나란히 대조합니다.</p>
   </div>
@@ -329,27 +362,27 @@ function renderCompare(compareSubtab = 'standards') {
         ${domainHeader(domainName, index)}
         <div class="cmp-cols">
           <div class="cmp-col">
-            <div class="cmp-col-hd" style="background:${mid.aLight};color:${mid.aDark}">
+            <div class="cmp-col-hd">
               중학교 정보
-              <span class="cmp-col-cnt" style="background:${mid.accent}">총 ${mItems.length}개</span>
+              <span class="cmp-col-cnt">총 ${mItems.length}개</span>
             </div>
             <div class="cmp-col-body">
               ${mItems.length ? mItems.map(it => `
                 <div class="cmp-std-item">
-                  <span class="code-badge" style="background:${mid.aLight};color:${mid.accent};flex-shrink:0">${esc(it.code)}</span>
+                  <span class="code-badge">${esc(it.code)}</span>
                   <span class="cmp-std-text">${esc(it.text)}</span>
                 </div>`).join('') : `<div class="cmp-empty">해당 없음</div>`}
             </div>
           </div>
           <div class="cmp-col">
-            <div class="cmp-col-hd" style="background:${high.aLight};color:${high.aDark}">
+            <div class="cmp-col-hd">
               고등학교 정보
-              <span class="cmp-col-cnt" style="background:${high.accent}">총 ${hItems.length}개</span>
+              <span class="cmp-col-cnt">총 ${hItems.length}개</span>
             </div>
             <div class="cmp-col-body">
               ${hItems.length ? hItems.map(it => `
                 <div class="cmp-std-item">
-                  <span class="code-badge" style="background:${high.aLight};color:${high.accent};flex-shrink:0">${esc(it.code)}</span>
+                  <span class="code-badge">${esc(it.code)}</span>
                   <span class="cmp-std-text">${esc(it.text)}</span>
                 </div>`).join('') : `<div class="cmp-empty">해당 없음</div>`}
             </div>
@@ -367,14 +400,14 @@ function renderCompare(compareSubtab = 'standards') {
       ${domainHeader(domain, domains.indexOf(domain))}
       <div class="cmp-cols">
         <div class="cmp-col">
-          <div class="cmp-col-hd" style="background:${mid.aLight};color:${mid.aDark}">
-            중학교 정보 <span class="cmp-col-cnt" style="background:${mid.accent}">${mElems.length}개</span>
+          <div class="cmp-col-hd">
+            중학교 정보 <span class="cmp-col-cnt">${mElems.length}개</span>
           </div>
           <div class="cmp-col-body">${mElems.map(e => elemItem(e, mid.accent)).join('')}</div>
         </div>
         <div class="cmp-col">
-          <div class="cmp-col-hd" style="background:${high.aLight};color:${high.aDark}">
-            고등학교 정보 <span class="cmp-col-cnt" style="background:${high.accent}">${hElems.length}개</span>
+          <div class="cmp-col-hd">
+            고등학교 정보 <span class="cmp-col-cnt">${hElems.length}개</span>
           </div>
           <div class="cmp-col-body">${hElems.map(e => elemItem(e, high.accent)).join('')}</div>
         </div>
@@ -388,11 +421,17 @@ function renderOverview() {
   return `<div class="ov-wrap">
   <div class="ov-head">
     <h2 class="ov-h2">정보과 교육과정 한눈에 보기</h2>
-    <p class="ov-sub">총론 인간상부터 정보 교과 역량까지, 2022 개정 교육과정의 위계를 한 화면에 정리했습니다.</p>
+    <p class="ov-sub">2022 개정 교육과정에서 정보 교과의 세 가지 역량은 총론과 어떻게 이어질까요?</p>
   </div>
-  <div class="ov-desc">
+  <nav class="ov-index" aria-label="교육과정 본문 바로가기">
+    <button data-onclick="ov:jumpSection" aria-controls="ovLinks">교과 역량 연계</button>
+    <button data-onclick="ov:jumpSection" aria-controls="ovMiddle">중학교 정보</button>
+    <button data-onclick="ov:jumpSection" aria-controls="ovHigh">고등학교 과목별 구성</button>
+  </nav>
+  <details class="ov-intro"><summary>정보 교과 교육과정의 설계 방향 읽기</summary>
+  <p class="ov-desc">
     정보 교과 교육과정은 그 범위를 확장해 가고 있는 학문적 정체성과 디지털 대전환 시대의 국가·사회적 요구사항 반영, 미래 사회 변화에 적극적으로 대응할 수 있는 역량을 강화하기 위한 방향으로 설계하였다. 2022 개정 교육과정 총론 주요사항에서 제시된 핵심역량 중 '지식정보처리', '창의적 사고', '협력적 소통', '공동체 역량'과 연계하여 '컴퓨팅 사고력', '디지털 문화 소양', '인공지능 소양'을 정보 교과의 역량으로 설정하였고, 하위 역량을 상위 역량이 포괄하는 형태로 구성하였다.
-  </div>
+  </p></details>
   <div class="ov-diagram">
     <div class="ov-row">
       <div class="ov-row-label"><span class="ov-row-sublabel">(총론)</span>인간상</div>
@@ -457,7 +496,7 @@ function renderOverview() {
     </div>
   </div>
   <div class="ov-section">
-    <div class="ov-sec-head"><span class="ov-sec-dot"></span><span class="ov-sec-title">교과 역량 연계</span></div>
+    <h3 class="ov-sec-head" tabindex="-1" id="ovLinks"><span class="ov-sec-dot"></span><span class="ov-sec-title">교과 역량 연계</span></h3>
     <div class="ov-table-box">
       <table class="ov-table">
         <thead><tr><th>교과 역량</th><th>역량 정의</th><th>총론 핵심역량 연계</th></tr></thead>
@@ -482,43 +521,45 @@ function renderOverview() {
     </div>
   </div>
   <div class="ov-section">
-    <div class="ov-sec-head"><span class="ov-sec-dot"></span><span class="ov-sec-title">중학교 정보</span></div>
+    <h3 class="ov-sec-head" tabindex="-1" id="ovMiddle"><span class="ov-sec-dot"></span><span class="ov-sec-title">중학교 정보</span></h3>
     <div class="ov-table-box" style="padding:16px 20px;font-size:14px;line-height:1.85;color:var(--g700)">
       정보 교과의 영역은 '컴퓨팅 시스템', '데이터', '알고리즘과 프로그래밍', '인공지능', '디지털 문화'로, 5개의 영역은 교과의 핵심역량과 목표를 달성하기 위한 형태로 제시되었다. 초등학교 5~6학년 실과(정보)는 '디지털 사회와 인공지능' 영역으로 구성되었고, 중학교 정보와 연계성을 갖도록 하였다. '컴퓨팅 시스템'을 구성하는 기본적인 요소에 대한 이해와 인공지능의 기초가 되는 '데이터'에 대한 문해력 형성을 기반으로 '알고리즘과 프로그래밍', '인공지능'을 통해 문제를 해결하도록 한다. 그리고 이러한 전 과정에서 '디지털 문화'를 누리는 사회의 구성원으로서 갖추어야 할 지식⋅이해, 과정⋅기능, 가치⋅태도가 함양될 수 있도록 하였다.
     </div>
   </div>
   <div class="ov-section">
-    <div class="ov-sec-head"><span class="ov-sec-dot"></span><span class="ov-sec-title">고등학교 과목별 구성</span></div>
+    <h3 class="ov-sec-head" tabindex="-1" id="ovHigh"><span class="ov-sec-dot"></span><span class="ov-sec-title">고등학교 과목별 구성</span></h3>
     <div class="ov-table-box">
       <table class="ov-table">
         <thead><tr><th style="width:76px">구분</th><th style="width:160px">과목명</th><th>내용 구성 방향</th></tr></thead>
         <tbody>
           <tr>
             <td class="ov-cat-cell">일반선택</td>
-            <td><span class="ov-subj-badge" style="background:var(--sbj-info);color:var(--sbj-info-ink)">정보</span></td>
+            <td><span class="ov-subj-badge" style="background:var(--sbj-info)">정보</span></td>
             <td>중학교 '정보'와 동일한 영역으로 구성하여 일관성을 유지하면서, 진로선택 과목의 기초 공통이 되도록 내용을 구성</td>
           </tr>
           <tr>
-            <td rowspan="3" class="ov-cat-cell" style="vertical-align:middle">진로선택</td>
-            <td><span class="ov-subj-badge" style="background:var(--sbj-ai);color:var(--sbj-ai-ink)">인공지능 기초</span></td>
+            <td class="ov-cat-cell">진로선택</td>
+            <td><span class="ov-subj-badge" style="background:var(--sbj-ai)">인공지능 기초</span></td>
             <td>컴퓨터과학, 데이터 과학, 정보시스템 분야의 지식으로 구성하여 해당 진로와 연계</td>
           </tr>
           <tr>
-            <td><span class="ov-subj-badge" style="background:var(--sbj-ds);color:var(--sbj-ds-ink)">데이터 과학</span></td>
+            <td class="ov-cat-cell">진로선택</td>
+            <td><span class="ov-subj-badge" style="background:var(--sbj-ds)">데이터 과학</span></td>
             <td>컴퓨터과학, 데이터 과학 분야의 기초 지식으로 구성하여 해당 진로와 연계</td>
           </tr>
           <tr>
-            <td><span class="ov-subj-badge" style="background:var(--sbj-cs);color:var(--sbj-cs-ink)">정보과학</span></td>
+            <td class="ov-cat-cell">진로선택</td>
+            <td><span class="ov-subj-badge" style="background:var(--sbj-cs)">정보과학</span></td>
             <td>컴퓨터과학과 소프트웨어 공학 분야에 관한 지식으로 구성하여 해당 진로와 연계</td>
           </tr>
           <tr>
             <td class="ov-cat-cell">융합선택</td>
-            <td><span class="ov-subj-badge" style="background:var(--sbj-sw);color:var(--sbj-sw-ink)">소프트웨어와 생활</span></td>
+            <td><span class="ov-subj-badge" style="background:var(--sbj-sw)">소프트웨어와 생활</span></td>
             <td>다양한 학문 분야와의 융합을 통해 문제 해결을 경험할 수 있는 프로젝트 형태로 각 영역을 구성</td>
           </tr>
           <tr>
             <td class="ov-cat-cell">전문교과</td>
-            <td><span class="ov-subj-badge" style="background:var(--sbj-pg);color:var(--sbj-pg-ink)">프로그래밍</span></td>
+            <td><span class="ov-subj-badge" style="background:var(--sbj-pg)">프로그래밍</span></td>
             <td>프로그래밍 언어, 기초 문법, 프로그램 설계와 구현 전 과정을 다루며 산업 현장과 연계된 실무 중심으로 구성</td>
           </tr>
         </tbody>
@@ -532,6 +573,11 @@ export { dacInit, renderDsAiCompare, renderSubjectGuide, renderCompare, renderOv
 
 // ── 이벤트 위임 등록 — compareSelectSubtab은 app.js 소유(순환 import 회피 위해 window 경유)
 registerActions('click', {
+  'ov:jumpSection': el => {
+    const target = document.getElementById(el.getAttribute('aria-controls'));
+    target?.focus({ preventScroll:true });
+    target?.scrollIntoView({ block:'start', behavior:'instant' });
+  },
   'ov:jumpDomain': function(el, e, index) {
     const target = document.getElementById('cmp-domain-' + index);
     if (!target) return;

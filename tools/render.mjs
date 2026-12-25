@@ -13,7 +13,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const assetsDir = join(root, 'assets');
 
 // kind별 최소 장수 — 렌더가 조용히 죽어 "위반 0건"으로 통과하는 것을 막는다
-export const EXPECTED_MIN = { achvModal: 27, evalPreview: 2, stdCard: 1, homeShell: 1, mapShell: 1, simulator: 2, domainSection: 20, stdPicker: 7, securityRender: 1, invalidRatio: 2 };
+export const EXPECTED_MIN = { achvModal: 27, evalPreview: 2, stdCard: 1, homeShell: 1, mapShell: 1, simulator: 2, domainSection: 20, stdPicker: 7, securityRender: 1, invalidRatio: 2, aiTool: 2, library: 3, planForm: 6, reading: 6 };
 
 export function checkCounts(screens) {
   const problems = [];
@@ -199,6 +199,52 @@ export async function renderAll() {
     const html = capture('stdPickerModalBody', () => openStdPicker({ subjectIdx: i, selectAll: true }));
     screens.push({ kind: 'stdPicker', id: 'stdPicker/' + subj.id, html, meta: {} });
   });
+  // 빈 설정 외에 실제 편집 상태도 검사한다. 저장 및 다른 화면의 상태를 건드리지 않는다.
+  const moduleOf = name => import(pathToFileURL(join(assetsDir, name + '.js')).href);
+  const add = (kind, id, html, meta = {}) => screens.push({kind, id: kind + '/' + id, html, meta: {tool:id, ...meta}});
+  const overview = await moduleOf('overview');
+  add('reading', 'map', overview.renderOverview());
+  add('reading', 'compare', overview.renderCompare());
+  add('reading', 'guide', overview.renderSubjectGuide(), {totals:Object.fromEntries(
+    globalThis.SUBJECTS.filter(s => s.domains?.length).map(s => [s.id, s.domains.reduce((sum,d) => sum+d.items.length,0)]))});
+  add('reading', 'dsai', overview.renderDsAiCompare());
+  add('reading', 'textbook', (await moduleOf('textbook')).renderTextbook());
+  add('reading', 'affective', (await moduleOf('affective')).renderAffective());
+
+  const resources = await moduleOf('resources');
+  add('library', 'site', resources.renderFav());
+  add('library', 'software', resources.renderSWRec());
+  add('library', 'app', (await moduleOf('appstore')).renderAppStore());
+  add('aiTool', 'idea', (await moduleOf('aiidea')).renderAiIdea());
+  add('aiTool', 'code', (await moduleOf('codevar')).renderCodeVar());
+  add('planForm', 'grade', gc.renderGradeCalc());
+  add('planForm', 'chasi', (await moduleOf('chasi')).renderChasi());
+  add('planForm', 'regexam', (await moduleOf('regexam')).renderRegExam());
+  const lp = await moduleOf('lessonplan');
+  const rb = await moduleOf('rubric');
+  const lesson = lp.__lpTest.state();
+  const rubric = rb.__rubricTest.state();
+  const code = screens.find(s => s.kind === 'stdCard').meta.code;
+  const injection = '거품 정렬</textarea><b data-audit-injection>검사용</b>';
+  const initial = [{...lesson}, {...rubric}, {...ep.evalState}];
+  try {
+    Object.assign(lesson, {generated:true, rows:[
+      {monthWeek:'3/1',kind:'lesson',domain:'',methods:[],evalMethods:[],content:injection,linkedCodes:[code]},
+      {monthWeek:'3/2',kind:'exam',domain:'',methods:[],evalMethods:[],content:'',linkedCodes:[],hours:2},
+    ]});
+    add('planForm', 'lesson', lp.renderLessonPlan());
+    Object.assign(rubric, {generated:true, selectedCodes:[code], evalName:injection, totalScore:'20', baseScore:'5',
+      rubricRows:[{code, baseText:injection, rows:[{text:injection,score:'20'}, {text:'분석',score:'15'}]}]});
+    add('planForm', 'rubric', rb.renderRubric());
+    Object.assign(ep.evalState, {generated:true, items:[항목('exam','첫 시험',40), 항목('perf',injection,60)]});
+    add('planForm', 'eval', ep.renderEvalPlan());
+  } finally {
+    [lesson, rubric, ep.evalState].forEach((state, i) => {
+      for (const key of Object.keys(state)) delete state[key];
+      Object.assign(state, initial[i]);
+    });
+  }
+
   // 정적 셸 비교용: 홈 모드 렌더러 출력(상단 메뉴·홈 바로가기)
   const { rendered } = await import(pathToFileURL(join(root, 'tools', 'shell.mjs')).href);
   screens.find(s => s.kind === 'homeShell').meta.rendered = await rendered();

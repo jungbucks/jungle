@@ -259,7 +259,7 @@ function renderChasi() {
   const { total, monthly, weeklyHours } = chasiCalc();  
   const weekAlerts = chasiWeeklyAlerts();  
   // 차시 계산기 가족색 = --teal 토큰 (인라인 style에서 var() 사용)
-  const accent = 'var(--teal)', aLight = 'var(--teal-soft)', aDark = 'var(--teal-dark)';
+  const accent = 'var(--teal)', aDark = 'var(--teal-dark)';
   const ICO = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const icoCal   = ICO('<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>');
   const icoCalX  = ICO('<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m14 14-4 4"/><path d="m10 14 4 4"/>');
@@ -279,27 +279,26 @@ function renderChasi() {
       <p class="chasi-ctx-note">학년도·학기는 위 기준(${cs.year}학년도 ${cs.semester}학기)을 따릅니다. 시작일·종료일은 직접 바꿀 수 있습니다.</p>
       <div class="chasi-row">        
         <div class="chasi-field">          
-          <label class="chasi-label">시작일</label>          
-          <input class="chasi-input" type="date" value="${esc(cs.startDate)}" data-onchange="ch:start">
+          <label class="chasi-label" for="chasiStart">시작일</label>
+          <input class="chasi-input" id="chasiStart" type="date" value="${esc(cs.startDate)}" data-onchange="ch:start">
         </div>        
         <div class="chasi-field">          
-          <label class="chasi-label">종료일</label>          
-          <input class="chasi-input" type="date" value="${esc(cs.endDate)}" data-onchange="ch:end">
+          <label class="chasi-label" for="chasiEnd">종료일</label>
+          <input class="chasi-input" id="chasiEnd" type="date" value="${esc(cs.endDate)}" data-onchange="ch:end">
         </div>      
       </div>      
       <div class="chasi-field">        
         <div class="chasi-label-row">          
-          <label class="chasi-label">수업 요일</label>          
-          <button class="chasi-block-btn${cs.blockTime?' active':''}" data-onclick="ch:block">            
+          <span class="chasi-label">수업 요일</span>
+          <button class="chasi-block-btn${cs.blockTime?' active':''}" aria-pressed="${!!cs.blockTime}" data-onclick="ch:block">
             블록타임 (2시수)          
           </button>        
         </div>        
-        <div class="chasi-days-row">          
+        <div class="chasi-days-row" role="group" aria-label="수업 요일">
           ${DAYS.map((day, i) => {            
             const hrs = (cs.days && cs.days[i]) || 0;            
             const on = hrs > 0;            
-            return `<button class="chasi-day-btn${on?' active':''}" data-onclick="ch:day" data-args="[${i}]" aria-pressed="${on}"
-              style="${on?`background:${accent};color:#fff;border-color:${accent}`:''}">
+            return `<button class="chasi-day-btn${on?' active':''}" data-onclick="ch:day" data-args="[${i}]" aria-pressed="${on}">
               ${day}${hrs===2?`<span class="chasi-day-x2">×2</span>`:''}
             </button>`;          
           }).join('')}          
@@ -313,20 +312,21 @@ function renderChasi() {
       <div class="chasi-section-title" style="color:${aDark}">${icoCalX} 수업 없는 날 / 기간
         <button id="chasiHolidayBtn" class="chasi-holiday-btn" data-onclick="ch:holidays">공휴일 자동 추가</button>
       </div>
-      <div class="chasi-exc-form">        
-        <input class="chasi-exc-label-input" id="chasiExcLabelInput" type="text"          
-          placeholder="사유 (예: 중간고사, 삼일절…)"          
-          data-onchange="ch:excLabel">        
-        <input class="chasi-exc-date-input" id="chasiExcStartInput" type="date"          
-          data-onchange="ch:excStart">        
-        <input class="chasi-exc-date-input" id="chasiExcEndInput" type="date"          
-          data-onchange="ch:excEnd">        
-        <button class="pbtn pri" style="background:${accent};border-color:${accent};white-space:nowrap"          
-          data-onclick="ch:addExc">+ 추가</button>      
-      </div>      
-      <div style="font-size:11px;color:var(--g400);margin:-4px 0 10px">단일 날짜: 시작일만 / 연속 기간: 시작일~종료일 모두 입력</div>      
+      <div class="chasi-exc-form">
+        <label class="chasi-label">사유
+          <input class="chasi-exc-label-input" id="chasiExcLabelInput" type="text" placeholder="중간고사, 학교 행사 등" data-onchange="ch:excLabel">
+        </label>
+        <label class="chasi-label">시작일
+          <input class="chasi-exc-date-input" id="chasiExcStartInput" type="date" data-onchange="ch:excStart">
+        </label>
+        <label class="chasi-label">종료일 (선택)
+          <input class="chasi-exc-date-input" id="chasiExcEndInput" type="date" data-onchange="ch:excEnd">
+        </label>
+        <button class="pbtn pri" data-onclick="ch:addExc">일정 추가</button>
+      </div>
+      <p class="chasi-exc-help">하루만 제외하려면 시작일만 입력하세요.</p>
       ${excSorted.length===0        
-        ? `<div style="font-size:13px;color:var(--g400)">공휴일, 시험기간, 학교행사 등을 추가하세요.</div>`        
+        ? `<div class="chasi-exc-empty">공휴일, 시험기간, 학교행사 등을 추가하세요.</div>`
         : `<div class="chasi-exc-list">            
             ${excSorted.map(e => `              
               <div class="chasi-exc-item">                
@@ -341,13 +341,12 @@ function renderChasi() {
     <div class="chasi-col chasi-col-result">
     <div class="chasi-section">
       <div class="chasi-section-title" style="color:${aDark}">${icoChart} 계산 결과</div>
-      <div class="chasi-result-total" style="background:${aLight};border-color:${accent}">        
-        <span style="color:${aDark};font-size:14px">총 수업 가능 차시</span>        
-        <strong style="color:${accent};font-size:32px;line-height:1">${total}</strong>        
-        <span style="color:${aDark};font-size:16px;font-weight:600">차시</span>
-        ${wh>0?`<span style="margin-left:auto;font-size:12px;color:var(--g400)">주당 ${wh}시수 기준</span>`:''}        
-        ${weekAlerts.length>0?`<span style="margin-left:${wh>0?'8':'auto'}px;font-size:12px;color:var(--warn);font-weight:600">${weekAlerts.length}주 변동</span>`:''}
-      </div>      
+      <div class="chasi-result-total">
+        <span>총 수업 가능 차시</span>
+        <span><strong>${total}</strong> 차시</span>
+        ${wh>0?`<span>주당 ${wh}차시 기준</span>`:''}
+        ${weekAlerts.length>0?`<span class="chasi-adjusted">${weekAlerts.length}주 변동</span>`:''}
+      </div>
       ${monthly.length>0?`      
       <table class="chasi-monthly-table">        
         <thead><tr>          

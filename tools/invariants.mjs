@@ -70,6 +70,157 @@ function nestedInteractive(screen) {
 
 export const RULES = [
   {
+    id:'course-comparison-data',
+    왜:'주관적인 난이도와 교육과정 원자료를 혼동하지 않도록 두 과목을 구분하고 점·숫자·원자료가 일치해야 한다.',
+    대상:'reading',
+    검사: ({html,meta}) => {
+      if (meta.tool !== 'guide') return null;
+      const charts = [...html.matchAll(/<section class="guide-chart"[^>]*data-course="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)];
+      if (charts.length !== 2 || charts[0][1] === charts[1][1]) return '비교할 두 과목이 다르지 않음';
+      for (const [,id,body] of charts) {
+        const dots = (body.match(/<i><\/i>/g)||[]).length;
+        const total = Number(body.match(/<strong>(\d+)개<\/strong>/)?.[1]);
+        if (!dots || dots !== total || dots !== meta.totals[id]) return id+' 비교 수치 불일치';
+      }
+      return html.includes('주관적') && html.includes('data-onchange="ov:guide"') ? null : '직접 선택 또는 난이도 안내 누락';
+    },
+    가짜: {html:'<section class="guide-chart" data-course="ds"><strong>19개</strong><i></i></section><section class="guide-chart" data-course="ai"><strong>19개</strong></section>', meta:{tool:'guide',totals:{ds:19,ai:19}}},
+  },
+  {
+    id:'reading-controls',
+    왜:'교육과정의 바로가기가 화면을 떠나지 않고 해당 소제목에 닿아야 하며 교과서 전환은 선택 여부를 전달해야 한다.',
+    대상:'reading',
+    검사: ({html,meta}) => {
+      if (meta.tool==='map') {
+        const destinations = [...html.matchAll(/<button[^>]+data-onclick="ov:jumpSection"[^>]*>/g)].map(m=>attribute(m[0],'aria-controls'));
+        if (new Set(destinations).size !== 3 || !destinations.every(id=>html.includes('tabindex="-1" id="'+id+'"'))) return '이동할 수 있는 소제목이 빠짐';
+      }
+      if (meta.tool==='textbook') {
+        const buttons = [...html.matchAll(/<button[^>]+data-onclick="tb:switch"[^>]*>/g)];
+        if (buttons.map(m=>attribute(m[0],'aria-pressed')).sort().join(',')!=='false,true') return '교과서 선택 상태 누락';
+      }
+      return nestedInteractive({html});
+    },
+    가짜: {html:'<button data-onclick="tb:switch">교과서</button>',meta:{tool:'textbook'}},
+  },
+  {
+    id: 'prompt-first',
+    왜: '요청문 작성과 복사에는 키가 필요 없다. 입력과 직접 전송이 섞이거나 키 입력이 첫 화면을 막으면 안 된다.',
+    대상: 'aiTool',
+    검사: ({html}) => {
+      const panel = html.match(/<details\b[^>]*class="gemini-key-panel"[^>]*>[\s\S]*?<\/details>/)?.[0];
+      if (!panel || /\bopen\b/.test(panel.split('>')[0])) return '선택형 Gemini 영역이 접혀 있지 않음';
+      if (!panel.includes('type="password"') || !panel.includes('Google') || !panel.includes(':generate"')) return '외부 전송 안내 또는 실행 누락';
+      const local = html.replace(panel,'');
+      return local.includes('id="promptText"') && local.includes('data-onclick="gem:copyPrompt"')
+        && local.includes('id="promptExample"') && !local.includes('id="geminiKeyInput"')
+        && !local.includes(':generate"') ? null : '로컬 입력·복사와 직접 전송의 경계가 깨짐';
+    },
+    가짜: {html:'<details class="gemini-key-panel" open><input id="geminiKeyInput"></details>'},
+  },
+  {
+    id: 'library-controls',
+    왜: '도구가 많아져도 키보드로 검색·초기화·결과 확인이 가능하고, 주소를 복사할 때 다른 페이지가 열리지 않아야 한다.',
+    대상: 'library',
+    검사: ({html,meta}) => {
+      const input = html.match(/<input\b[^>]*type="search"[^>]*>/)?.[0] || '';
+      const id = attribute(input, 'id');
+      if (!id || !html.includes('for="' + id + '"') || !html.includes('role="status"') || !/data-onclick="rs:(reset|clear)"/.test(html)) return '검색 이름·초기화·결과 상태 누락';
+      if (meta.tool !== 'software' && !html.includes('data-onclick="rs:copyLink"')) return '자료 주소 복사 누락';
+      return /<a\b[^>]*>(?:(?!<\/a>)[\s\S])*<button\b/i.test(html) ? '링크에 복사 버튼이 중첩됨' : nestedInteractive({html});
+    },
+    가짜: {html:'<input type="search" id="siteSearch"><a><button>복사</button></a>',meta:{tool:'site'}},
+  },
+  {
+    id: 'plan-field-names',
+    왜: '서로 다른 주차·평가·배점 입력을 이름으로 구별해야 한다. 표를 좁게 접어도 열 제목에 의존하지 않는다.',
+    대상: 'planForm',
+    검사: ({html}) => {
+      const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
+      if (new Set(ids).size !== ids.length) return '같은 ID를 여러 입력이 공유';
+      const inputs = [...html.matchAll(/<(?:input|select|textarea)\b[^>]*>|<div\b[^>]*contenteditable="true"[^>]*>/g)];
+      if (!inputs.length) return '검사할 입력이 없음';
+      for (const {0:field,index} of inputs) {
+        const id = attribute(field,'id');
+        if (attribute(field,'aria-label') || attribute(field,'aria-labelledby') || (id && html.includes('for="' + id + '"'))) continue;
+        const before = html.slice(0,index);
+        if (before.lastIndexOf('<label') > before.lastIndexOf('</label>')) continue;
+        return '입력 이름 누락 ' + field.slice(0,88);
+      }
+      return null;
+    },
+    가짜: {html:'<label>배점</label><input type="number" placeholder="만점">'},
+  },
+  {
+    id: 'plan-editing',
+    왜: '긴 계획표는 주차·문항으로 이동할 수 있고, 점수 입력 후 검산과 채점기준 복사를 같은 페이지에서 끝내야 한다.',
+    대상: 'planForm',
+    검사: ({html,meta}) => {
+      const required = {
+        lesson:['id="lpJump"', 'data-onchange="lp:jump"', 'data-row="1"', 'data-onclick="lp:copy"', 'lp:content'],
+        regexam:['id="rxJump"', 'data-question="0"', 'id="regExamHint"', 'id="regExamStats"'],
+        rubric:['rubric:rowScore','rubric:rowText','id="rubricScores"', 'rubric:copy1','rubric:copy2'],
+        grade:['data-onclick="gc:openCsv"', 'id="gcCsvFile"', 'gc:calc'],
+        chasi:['chasiExcLabelInput','chasiExcStartInput','chasiExcEndInput','chasi-result-total'],
+        eval:['evalName_0','evalRatio_0','evalElements_0','ev:openModal'],
+      }[meta.tool];
+      if (!required || required.some(t => !html.includes(t))) return '편집 동작이나 확인할 결과가 사라짐';
+      if (html.includes('<b data-audit-injection>')) return '입력값이 실제 태그로 해석됨';
+      return nestedInteractive({html});
+    },
+    가짜: {html:'<table><tr data-row="1"></tr></table>',meta:{tool:'lesson'}},
+  },
+  {
+    id: 'exam-visible-totals',
+    왜: '배점이 위에는 4점, 아래에는 0점으로 남던 문제를 막는다. 입력 후 갱신은 site-ui-tests에서도 재현한다.',
+    대상: 'planForm',
+    검사: ({html,meta}) => {
+      if (meta.tool !== 'regexam') return null;
+      const totals = ['regExamTotal','regExamLiveTotal','regExamTotalFoot'].map(id => html.match(new RegExp('id="' + id + '"[^>]*>([^<]+)점<'))?.[1]);
+      const sum = [...html.matchAll(/<input\b[^>]*data-oninput="rx:score"[^>]*>/g)].reduce((a,m) => a + Number(attribute(m[0], 'value')),0);
+      return totals.every(n => Number(n) === Math.round(sum*10)/10) ? null : '상단·모바일·하단 총점이 입력 합계와 다름';
+    },
+    가짜: {html:'<input data-oninput="rx:score" value="4"><span id="regExamTotal">4점</span><span id="regExamLiveTotal">4점</span><td id="regExamTotalFoot">0점</td>', meta:{tool:'regexam'}},
+  },
+  {
+    id: 'sim-keyboard-controls',
+    왜: '드래그나 터치가 어려운 교사도 과목과 학기를 선택하고, 학점과 운영 방식을 구분해 바꿀 수 있어야 한다.',
+    대상: 'simulator',
+    검사: s => {
+      const count = action => [...s.html.matchAll(/<button\b[^>]*>/g)].filter(m => attribute(m[0], 'data-onclick') === action).length;
+      if (count('sim:select') < 1 || count('sim:mobDrop') !== 6) return '과목 또는 여섯 학기 버튼 누락';
+      return [...s.html.matchAll(/<select\b[^>]*>/g)].every(m => attribute(m[0], 'aria-label')) ? null : '학기별 설정에 이름이 없다';
+    },
+    가짜: { html: '<div draggable="true" data-onclick="sim:select">정보</div>', meta: {} },
+  },
+  {
+    id: 'shell-keyboard-navigation',
+    왜: '본문 바로가기가 SPA 주소를 #main으로 바꾸면 작성 중인 도구가 홈으로 돌아간다. 닫힌 모바일 메뉴는 탭 순서에서 빠져야 한다.',
+    대상: 'homeShell',
+    검사: s => {
+      const toggle = s.html.match(/<button\b[^>]*id="hamburger"[^>]*>/)?.[0] || '';
+      if (attribute(toggle, 'aria-controls') !== 'navDrawer' || attribute(toggle, 'aria-expanded') !== 'false'
+        || !/<dialog\b[^>]*id="navDrawer"/.test(s.html)) return '메뉴의 열림 상태 또는 대화상자 누락';
+      return /<a\b[^>]*class="skip-link"[^>]*data-onclick="app:skip"/.test(s.html)
+        && /<div\b[^>]*id="main"[^>]*tabindex="-1"/.test(s.html) ? null : '현재 화면에서 본문으로 초점을 옮길 수 없다';
+    },
+    가짜: { html: '<a href="#main" class="skip-link">본문 바로가기</a><button id="hamburger"></button><div id="navDrawer"></div>', meta: {} },
+  },
+  {
+    id: 'home-directory',
+    왜: '첫 방문과 캐시 재방문 모두에서 홈의 업무별 제목과 백업 동작이 보여야 한다. 같은 화면으로 가는 항목을 한 목록에 반복하지 않는다.',
+    대상: 'homeShell',
+    검사: s => {
+      const home = s.html.slice(s.html.indexOf('<div class="home-nav">'), s.html.indexOf('<dialog id="homeGuide"'));
+      const targets = [...home.matchAll(/<button\b[^>]*class="home-card"[^>]*>/g)]
+        .map(m => attribute(m[0], 'data-onclick') + attribute(m[0], 'data-args'));
+      if (targets.length < 25 || new Set(targets).size !== targets.length) return '바로가기가 빠지거나 중복됐다';
+      return (home.match(/<h2\b/g) || []).length >= 5 && home.includes('data-onclick="home:backup"')
+        && home.includes('data-onclick="home:restore"') ? null : '홈의 제목 또는 백업 동작 누락';
+    },
+    가짜: { html: '<div class="home-nav"><button class="home-card">수업계획</button></div>', meta: {} },
+  },
+  {
     id: 'storage-recovery',
     왜: '공간 부족이나 같은 계획의 동시 수정으로 저장하지 못했을 때, 화면을 옮겨도 수정본 백업과 재시도를 찾을 수 있어야 한다.',
     대상: 'homeShell',

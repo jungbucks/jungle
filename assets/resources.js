@@ -1,4 +1,4 @@
-import { esc, safeUrl, registerActions } from './utils.js';
+import { esc, safeUrl, registerActions, clipboardWriteText, showCopied, uiToast, kubaiIcon } from './utils.js';
 
 // 은하의 개념으로 다른 과목을 찾고, 원문·URL은 정글의 현재 자료를 쓴다.
 // 교사가 따라가기 좋은 연결은 공통 태그 수보다 먼저 보여 준다.
@@ -100,6 +100,13 @@ function rsHead(id, h2, sub) {
   </div>`;
 }
 
+// 수업 자료의 원본 주소를 복사한다. 카드의 링크와 복사 버튼은 키보드로 따로 선택할 수 있다.
+export function resourceCopy(item, compact = false) {
+  if (safeUrl(item.url) === '#') return '';
+  return `<button class="rs-copy${compact ? ' rs-copy-icon' : ''}" type="button" data-onclick="rs:copyLink" data-url="${safeUrl(item.url)}"
+    title="주소 복사" aria-label="${esc(item.name)} 주소 복사">${kubaiIcon('copy')}<span>주소 복사</span></button>`;
+}
+
 // ── 수업 사이트 ──────────────────────────────────────
 let siteQuery = '';
 let siteCategory = null;
@@ -126,8 +133,8 @@ function renderFav() {
   const chips=chip('전체',null)+RECOMMENDED_SITES.map((cat,i)=>chip(catLabel(cat.category),i)).join('');
   const count=filterSites(siteQuery,siteCategory).reduce((sum,cat)=>sum+cat.items.length,0);
   return `<div class="fav-wrap">
-    ${rsHead('fav','추천 사이트 모음','정보 수업과 업무에 바로 쓰는 사이트만 골라 담았습니다.')}
-    <div class="rs-search"><label for="siteSearch">사이트 검색</label><div class="rs-search-row"><input id="siteSearch" type="search" value="${esc(siteQuery)}" placeholder="이름·설명·분류 검색 (예: 파이썬, 퀴즈)" data-oninput="rs:search"><button type="button" class="rs-chip" data-onclick="rs:reset">초기화</button></div></div>
+    ${rsHead('fav','추천 사이트 모음','사이트를 열거나 주소를 복사해 수업 자료에 붙여넣으세요.')}
+    <div class="rs-search"><label for="siteSearch">사이트 검색</label><div class="rs-search-row"><input id="siteSearch" type="search" value="${esc(siteQuery)}" placeholder="이름, 주제, 분류" data-oninput="rs:search"><button type="button" class="rs-chip" data-onclick="rs:reset">초기화</button></div></div>
     <div class="rs-chips" role="group" aria-label="사이트 분류">${chips}</div>
     <p id="siteResultCount" class="rs-result-count" role="status">${count}개 사이트</p>
     <div id="siteResults">${siteResultsHtml()}</div></div>`;
@@ -137,7 +144,7 @@ function siteResultsHtml() {
     const i=cat.index;
     const f = famAt(i);
     const cards = cat.items.map(site => `
-      <a class="fav-card site-card" href="${safeUrl(site.url)}" target="_blank" rel="noopener noreferrer">
+      <div class="site-entry"><a class="fav-card site-card" href="${safeUrl(site.url)}" target="_blank" rel="noopener noreferrer">
         <span class="fav-card-body">
           <span class="fav-card-top">
             <span class="site-card-heading"><span class="rs-tile" aria-hidden="true">${esc([...site.name.trim()][0])}</span><span class="fav-card-name">${esc(site.name)}</span></span>
@@ -145,7 +152,7 @@ function siteResultsHtml() {
           </span>
           <span class="fav-card-desc">${esc(site.desc)}</span>
         </span>
-      </a>`).join('');
+      </a>${resourceCopy(site, true)}</div>`).join('');
     return `<section class="fav-category" id="favSec${i}" style="${famProps(f)}">
       <div class="rs-sec-hd">
         <span class="rs-sec-title">${esc(catLabel(cat.category))}</span>
@@ -156,6 +163,43 @@ function siteResultsHtml() {
   }).join('');
 
   return cats || '<div class="rs-empty">조건에 맞는 사이트가 없습니다. 검색어를 줄이거나 전체 분류를 선택해 보세요.</div>';
+}
+
+// 자료실에서만 쓰는 필터. 카드를 숨기므로 이미 로드한 앱 썸네일과 입력 초점이 유지된다.
+export function catalogControls(id, label, placeholder, count, chips = '') {
+  return `<div class="rs-search"><label for="${id}">${label} 검색</label>
+    <div class="rs-search-row"><input id="${id}" type="search" placeholder="${placeholder}" data-oninput="rs:filter">
+    <button type="button" class="rs-chip" data-onclick="rs:clear">초기화</button></div>
+    </div>${chips}
+    <p class="rs-result-count" role="status">${label} ${count}개</p>
+    <p class="rs-empty" hidden>조건에 맞는 자료가 없습니다. 검색어를 줄이거나 초기화해 보세요.</p>`;
+}
+
+function updateCatalog(root, os) {
+  const input = root.querySelector('input[type="search"]');
+  const words = input.value.trim().split(/\s+/).filter(Boolean).map(normalizeSite);
+  if (os !== undefined) root.dataset.osFilter = os || '';
+  const active = root.dataset.osFilter || '';
+  root.querySelectorAll('[data-onclick="rs:os"]').forEach(btn => {
+    const selected = btn.dataset.filter === active;
+    btn.classList.toggle('active', selected);
+    btn.setAttribute('aria-pressed', String(selected));
+  });
+  let count = 0;
+  root.querySelectorAll('[data-words]').forEach(card => {
+    const text = normalizeSite(card.dataset.words);
+    card.hidden = !!(active && card.closest('[data-os]')?.dataset.os !== active) || !words.every(word => text.includes(word));
+    if (!card.hidden) count++;
+  });
+  root.querySelectorAll('[data-os]').forEach(group => {
+    const n = group.querySelectorAll('[data-words]:not([hidden])').length;
+    group.querySelector('.rs-sec-cnt').textContent = n;
+    group.hidden = !n;
+  });
+  root.querySelector('.rs-result-count').textContent = root.dataset.catalog + ' ' + count + '개';
+  root.querySelector('.rs-empty').hidden = !!count;
+  const add = root.querySelector('.astore-add-card');
+  if (add) add.hidden = words.length > 0;
 }
 
 // ── 추천 SW(swrec) ────────────────────────────────────────
@@ -173,9 +217,9 @@ function renderSWRec() {
   const s = SUBJECTS.find(x => x.id === 'swrec') || {};
   const fam = `--rs-base:${s.accent};--rs-soft:${s.aLight};--rs-dark:${s.aDark}`;
 
-  const chips = [`<button class="rs-chip active" data-onclick="rs:os" data-args="[null]">전체</button>`]
+  const chips = [`<button type="button" class="rs-chip active" aria-pressed="true" data-filter="" data-onclick="rs:os" data-args="[null]">전체</button>`]
     .concat(OS_SECTIONS.map(os =>
-      `<button class="rs-chip" data-onclick="rs:os" data-args="${esc(JSON.stringify([os.key]))}">${os.label}</button>`
+      `<button type="button" class="rs-chip" aria-pressed="false" data-filter="${os.key}" data-onclick="rs:os" data-args="${esc(JSON.stringify([os.key]))}">${os.label}</button>`
     )).join('');
 
   const sections = OS_SECTIONS.map(os => {
@@ -185,10 +229,10 @@ function renderSWRec() {
       const freeBadge = sw.free
         ? `<span class="sw-badge sw-badge-free">무료</span>`
         : `<span class="sw-badge sw-badge-paid">유료</span>`;
-      const urlBtn  = sw.url     ? `<a class="sw-btn" href="${safeUrl(sw.url)}" target="_blank" rel="noopener noreferrer">공식 사이트</a>` : '';
+      const urlBtn  = sw.url     ? `<a class="sw-btn" aria-label="${esc(sw.name)} 공식 사이트 (새 탭)" href="${safeUrl(sw.url)}" target="_blank" rel="noopener noreferrer">공식 사이트</a>` : '';
       const blogBtn = sw.blogUrl ? `<a class="sw-btn sw-btn-blog" href="${safeUrl(sw.blogUrl)}" target="_blank" rel="noopener noreferrer">${ICONS.pencil} 직접 써본 후기</a>` : '';
       const btns = (urlBtn || blogBtn) ? `<div class="sw-card-btns">${urlBtn}${blogBtn}</div>` : '';
-      return `<div class="fav-card sw-card">
+      return `<div class="fav-card sw-card" data-words="${esc([sw.name, sw.desc, sw.category, os.label, sw.free ? '무료' : '유료'].join(' '))}">
         <span class="fav-card-body">
           <span class="sw-card-top">
             <span class="sw-card-heading"><span class="rs-tile">${ICONS[SW_CAT_ICON[sw.category] || 'grid']}</span><span class="sw-card-name">${esc(sw.name)}</span></span>
@@ -209,24 +253,33 @@ function renderSWRec() {
     </section>`;
   }).join('');
 
-  return `<div class="fav-wrap">
-    ${rsHead('swrec', '추천 소프트웨어', '정보 선생님들이 직접 써보고 추천하는 업무·수업용 소프트웨어입니다.')}
-    <div class="rs-chips">${chips}</div>
+  const filters = `<div class="rs-chips" role="group" aria-label="사용 기기">${chips}</div>`;
+  const count = OS_SECTIONS.reduce((n,os) => n + (SW_DATA[os.key]?.length || 0), 0);
+  return `<div class="fav-wrap" data-catalog="소프트웨어">
+    ${rsHead('swrec', '추천 소프트웨어', '사용하는 기기를 선택하고 수업이나 업무에 필요한 프로그램을 찾아보세요.')}
+    ${catalogControls('softwareSearch', '소프트웨어', '이름, 용도, 무료·유료', count, filters)}
     ${sections}</div>`;
 }
 
 registerActions('click', {
   'rs:category': (el) => {siteCategory=el.dataset.category==='null'?null:Number(el.dataset.category);updateSiteResults();},
   'rs:reset': () => {siteQuery='';siteCategory=null;const input=document.getElementById('siteSearch');input.value='';updateSiteResults();input.focus();},
-  'rs:os': (el, e, key) => {
-    document.querySelectorAll('.rs-chip[data-onclick="rs:os"]').forEach(c => c.classList.toggle('active', c === el));
-    document.querySelectorAll('.fav-category[data-os]').forEach(sec => {
-      sec.style.display = (!key || sec.dataset.os === key) ? '' : 'none';
-    });
+  'rs:os': (el, e, key) => updateCatalog(el.closest('[data-catalog]'), key),
+  'rs:clear': el => {
+    const root = el.closest('[data-catalog]');
+    const input = root.querySelector('input[type="search"]');
+    input.value = '';
+    updateCatalog(root, null);
+    input.focus();
+  },
+  'rs:copyLink': async el => {
+    const url = el.dataset.url;
+    if (safeUrl(url) !== '#' && await clipboardWriteText(url)) showCopied(el);
+    else uiToast('주소를 복사하지 못했습니다. 링크 메뉴에서 주소 복사를 선택하세요.', { isErr:true });
   },
 });
 
 export { renderFav, renderSWRec };
 
-registerActions('input', {'rs:search': el => {siteQuery=el.value;updateSiteResults();}});
+registerActions('input', {'rs:filter': el => updateCatalog(el.closest('[data-catalog]')), 'rs:search': el => {siteQuery=el.value;updateSiteResults();}});
 export const __rsTest = {matchesSite,filterSites};

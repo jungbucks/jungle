@@ -1,4 +1,4 @@
-﻿import { esc, clipboardWriteText, registerActions } from './utils.js';
+﻿import { esc, clipboardWriteText, registerActions, uiConfirm, showCopied, uiToast, announce } from './utils.js';
 
 let hsGrid = { '1-1':[], '1-2':[], '2-1':[], '2-2':[], '3-1':[], '3-2':[] };
 let hsDragId = null;
@@ -33,108 +33,88 @@ function hsTotals() {
 }
 
 function hsGridCells() {
-  const pairs = hsSameYearPairs();  
-  return HS_SEMS.map(sem => {    
-    const items = hsGrid[sem.key];    
-    const inner = items.length === 0      
-      ? `<div class="sim-dz-hint">여기에 과목을<br>끌어다 놓으세요</div>`      
-      : items.map((entry, idx) => {          
-          const id = entry.id || entry;          
-          const mode = entry.mode || 'solo';          
-          const s = HS_SUBJECTS.find(x => x.id === id);          
-          if (!s) return '';          
-          const col = HS_TYPE_COLOR[s.type];          
-          const borderLeft = mode === 'A'            
-            ? `3px dashed ${col.c}`            
-            : mode === 'B'            
-            ? `3px double ${col.c}`            
-            : `3px solid ${col.c}`;          
-          const isSplit = pairs.has(id) && pairs.get(id).has(sem.yr);          
-          let splitLabel = '';          
-          if (isSplit) {            
-            const tag = mode === 'A' ? 'A반 분반 운영' : mode === 'B' ? 'B반 분반 운영' : '분반 운영';            
-            splitLabel = `<span class="sim-split-label">↔ ${tag} (${entryCredit(entry, s)}학점)</span>`;          
-          }          
-          const aCell = esc(JSON.stringify([sem.key, idx]));
-          return `<div class="sim-placed-card" style="border-left:${borderLeft}" data-onclick="sim:cardNoop">
-            <div class="sim-placed-row">
-              <div class="sim-placed-info">
-                <span class="sim-placed-name">${esc(s.name)}</span>
-                <select class="sim-credit-select" data-onchange="sim:credit" data-args="${aCell}" aria-label="${esc(s.name)} 학점">
-                  ${CREDIT_CHOICES.map(c => `<option value="${c}"${entryCredit(entry, s) === c ? ' selected' : ''}>${c}학점</option>`).join('')}
-                </select>
-              </div>
-              <button class="sim-rm-btn" data-onclick="sim:remove" data-args="${aCell}" aria-label="${esc(s.name)} 제거">×</button>
-            </div>
-            <select class="sim-mode-select" data-onchange="sim:mode" data-args="${aCell}">
-              <option value="solo"${mode==='solo'?' selected':''}>단독</option>
-              <option value="A"${mode==='A'?' selected':''}>집중이수 A반</option>
-              <option value="B"${mode==='B'?' selected':''}>집중이수 B반</option>
-            </select>
-            ${splitLabel}
-          </div>`;
-        }).join('');
-    return `<td class="sim-td${sem.yb?' yb':''}">
-      <div class="sim-dropzone" data-sem="${sem.key}"
-        data-ondragover="sim:over" data-ondragleave="sim:leave"
-        data-ondrop="sim:drop" data-onclick="sim:mobDrop" data-args="${esc(JSON.stringify([sem.key]))}">
-        ${inner}
-      </div>
-    </td>`;
+  const pairs = hsSameYearPairs();
+  const selected = HS_SUBJECTS.find(s => s.id === hsMobSelId);
+  return HS_SEMS.map(sem => {
+    const cards = hsGrid[sem.key].map((entry, idx) => {
+      const id = entry.id || entry;
+      const s = HS_SUBJECTS.find(x => x.id === id);
+      if (!s) return '';
+      const mode = entry.mode || 'solo';
+      const args = esc(JSON.stringify([sem.key, idx]));
+      const label = esc(sem.label + ' ' + s.name);
+      const split = pairs.get(id)?.has(sem.yr);
+      return `<div class="sim-placed-card">
+        <div class="sim-placed-row">
+          <span class="sim-placed-name">${esc(s.name)}</span>
+          <button type="button" class="sim-rm-btn" data-onclick="sim:remove" data-args="${args}" aria-label="${label} 제거">×</button>
+        </div>
+        <select class="sim-credit-select" data-onchange="sim:credit" data-args="${args}" aria-label="${label} 학점">
+          ${CREDIT_CHOICES.map(c => `<option value="${c}"${entryCredit(entry, s) === c ? ' selected' : ''}>${c}학점</option>`).join('')}
+        </select>
+        <select class="sim-mode-select" data-onchange="sim:mode" data-args="${args}" aria-label="${label} 운영 방식">
+          <option value="solo"${mode==='solo'?' selected':''}>단독</option>
+          <option value="A"${mode==='A'?' selected':''}>집중이수 A반</option>
+          <option value="B"${mode==='B'?' selected':''}>집중이수 B반</option>
+        </select>
+        ${split ? '<span class="sim-split-label">분반 운영 · 학점 공유</span>' : ''}
+      </div>`;
+    }).join('');
+    const what = selected ? esc(selected.name) : '과목';
+    return `<section class="sim-dropzone" data-sem="${sem.key}" aria-labelledby="sem-${sem.key}"
+      data-ondragover="sim:over" data-ondragleave="sim:leave" data-ondrop="sim:drop">
+      <h3 id="sem-${sem.key}">${sem.label}</h3>
+      ${cards}
+      <button type="button" class="sim-add" data-onclick="sim:mobDrop" data-args="${esc(JSON.stringify([sem.key]))}"
+        aria-label="${sem.label} ${what} 추가"${selected ? '' : ' aria-haspopup="dialog"'}><span aria-hidden="true">＋</span>${what} 추가</button>
+    </section>`;
   }).join('');
 }
 
 function renderSimSummary() {
   const { total, yc } = hsTotals();
-  return `<div class="sim-summary">    
-    <span class="sim-sum-total">총 ${total}학점</span>    
-    <div class="sum-sep"></div>    
-    <span class="sim-sum-yr">1학년 <strong>${yc[1]}학점</strong></span>    
-    <span class="sim-sum-yr">2학년 <strong>${yc[2]}학점</strong></span>    
-    <span class="sim-sum-yr">3학년 <strong>${yc[3]}학점</strong></span>    
+  return `<div class="sim-summary">
+    <span class="sim-sum-total">총 ${total}학점</span>
+    ${[1,2,3].map(yr => `<span class="sim-sum-yr">${yr}학년 <strong>${yc[yr]}학점</strong></span>`).join('')}
     <div class="sim-sum-actions">
-      <button class="pbtn sec" data-onclick="sim:reset">초기화</button>
-      <button class="pbtn pri" data-onclick="sim:copy">편성표 복사</button>
-    </div>  </div>`;
+      <button type="button" class="pbtn sec" data-onclick="sim:reset"${total ? '' : ' disabled'}>초기화</button>
+      <button type="button" class="pbtn pri" data-onclick="sim:copy"${total ? '' : ' disabled'}>편성표 복사</button>
+    </div>
+  </div>`;
 }
 
-function renderSimulator() {  
-  const palHtml = HS_SUBJECTS.map(s => {    
-    const col = HS_TYPE_COLOR[s.type];    
-    const sel = hsMobSelId === s.id ? ' mob-sel' : '';    
-    return `<div class="sim-pal-card${sel}" id="sp_${s.id}" draggable="true"
-      data-ondragstart="sim:dragStart" data-ondragend="sim:dragEnd"
-      data-onclick="sim:select" data-args="${esc(JSON.stringify([s.id]))}">
-      <div class="sim-pal-name">${esc(s.name)}</div>      
-      <div class="sim-pal-meta">        
-        <span class="sim-type-badge" style="background:${col.l};color:${col.c}">${esc(s.type)}</span>        
-        <span class="sim-pal-credit">${s.credit}학점${s.type === '전문교과' ? '*' : ''}</span>
-      </div>    
-    </div>`;  
-  }).join('');  
-  const thHtml = HS_SEMS.map(sem =>    
-    `<th class="sim-th${sem.yb?' yb':''}">${sem.label}</th>`).join('');  
+function subjectChoices(picking = false) {
+  return HS_SUBJECTS.map(s => {
+    const attr = picking ? 'data-onclick="sim:pick"' :
+      `id="sp_${s.id}" draggable="true" aria-pressed="${hsMobSelId === s.id}" data-ondragstart="sim:dragStart" data-ondragend="sim:dragEnd" data-onclick="sim:select"`;
+    return `<button type="button" class="sim-pal-card" ${attr} data-args="${esc(JSON.stringify([s.id]))}">
+      <span class="sim-pal-name">${esc(s.name)}</span>
+      <span class="sim-pal-meta">${esc(s.type)} · ${s.credit}학점${s.type === '전문교과' ? '*' : ''}</span>
+    </button>`;
+  }).join('');
+}
+
+function renderSimulator() {
   return `<div class="sim-wrap">
-    <div class="ov-head" style="padding-bottom:4px">
+    <div class="ov-head">
       <span class="ov-eyebrow">고교학점제</span>
       <h2 class="ov-h2">고교학점제 시뮬레이터</h2>
-      <p class="ov-sub">정보교과 과목을 학기별로 배치해 편성안을 설계하고, 완성된 편성표를 복사하세요.</p>
+      <p class="ov-sub">과목을 고른 뒤 학기에 추가하거나 원하는 학기로 끌어 놓으세요. 학년별 학점을 합산해 편성표로 복사할 수 있습니다.</p>
     </div>
     <div class="sim-palette">
-      <div class="sim-palette-title">과목 팔레트<span class="sim-palette-hint sim-hint-mouse">드래그 앤 드롭으로 아래 학기 셀에 배치하세요</span><span class="sim-palette-hint sim-hint-touch">과목 카드를 탭한 뒤, 원하는 학기 칸을 탭하면 배치돼요</span></div>
-      <div class="sim-pal-scroll">${palHtml}</div>
-      <p class="sim-credit-note">선택 과목은 기본 4학점이며 1학점 범위에서 늘리거나 줄일 수 있습니다(3~5학점). 배치한 카드에서 학점을 바꾸세요. <span>* 프로그래밍 등 전문교과의 학점은 시·도 교육감이 정합니다.</span></p>
+      <div class="sim-choices" role="group" aria-label="편성할 과목">${subjectChoices()}</div>
+      <p class="sim-credit-note">선택 과목은 기본 4학점이며 3~5학점으로 조정할 수 있습니다. <span>* 프로그래밍 등 전문교과의 학점은 시·도 교육감이 정합니다.</span></p>
     </div>
-    <div class="sim-right">
-      <div class="sim-scroll-hint">↔ 좌우로 밀면 6개 학기가 모두 보여요</div>
-      <div class="sim-grid-wrap">
-        <table class="sim-table">          
-          <thead><tr>${thHtml}</tr></thead>          
-          <tbody id="simBody"><tr>${hsGridCells()}</tr></tbody>        
-        </table>      
-      </div>      
-      <div id="simSummary">${renderSimSummary()}</div>    
-    </div>  </div>`;
+    <div id="simSummary">${renderSimSummary()}</div>
+    <div id="simBody" class="sim-board">${hsGridCells()}</div>
+    <p class="sim-credit-note">같은 학년의 두 학기에 같은 과목을 넣으면 분반으로 보고 한 번만 합산합니다. 편성안은 새로고침하면 사라지니 완성한 표를 복사해 두세요.</p>
+    <dialog id="simPicker" aria-labelledby="simPickerTitle">
+      <div class="sim-placed-row"><h3 id="simPickerTitle"></h3>
+        <button type="button" class="sim-rm-btn" aria-label="과목 선택 닫기" data-onclick="sim:close">×</button>
+      </div>
+      <div class="sim-choices">${subjectChoices(true)}</div>
+    </dialog>
+  </div>`;
 }
 
 function hsSameYearPairs() {  
@@ -173,11 +153,39 @@ function hsSetCredit(sem, idx, credit) {
   hsRefresh();
 }
 
-function hsRefresh() {  
-  const body = document.getElementById('simBody');  
-  if (body) body.innerHTML = `<tr>${hsGridCells()}</tr>`;  
-  const sum = document.getElementById('simSummary');  
+function hsRefresh(focusSem) {
+  const body = document.getElementById('simBody');
+  if (!body) return;
+  const active = document.activeElement;
+  const selects = [...body.querySelectorAll('select')];
+  const index = selects.indexOf(active);
+  body.innerHTML = hsGridCells();
+  const sum = document.getElementById('simSummary');
   if (sum) sum.innerHTML = renderSimSummary();
+  if (focusSem) body.querySelector('[data-sem="' + focusSem + '"] .sim-add')?.focus();
+  else if (index >= 0) body.querySelectorAll('select')[index]?.focus({ preventScroll:true });
+}
+
+// 같은 학년의 분반을 뒤늦게 추가해도 먼저 편성한 학기의 조정 학점을 따른다.
+function hsPlace(sem, id) {
+  const s = HS_SUBJECTS.find(x => x.id === id);
+  if (!s || !HS_SEMS.some(t => t.key === sem)) return;
+  const [year, term] = sem.split('-');
+  const partner = hsGrid[year + '-' + (term === '1' ? '2' : '1')].find(e => (e.id || e) === id);
+  hsGrid[sem].push({ id, mode:'solo', credit:entryCredit(partner, s) });
+}
+
+function setSelection(id) {
+  if (hsMobSelId) document.getElementById('sp_' + hsMobSelId)?.setAttribute('aria-pressed', 'false');
+  hsMobSelId = id;
+  if (id) document.getElementById('sp_' + id)?.setAttribute('aria-pressed', 'true');
+}
+
+function placeAndRefresh(sem, id) {
+  hsPlace(sem, id);
+  setSelection(null);
+  hsRefresh(sem);
+  announce(HS_SEMS.find(t => t.key === sem).label + '에 ' + HS_SUBJECTS.find(s => s.id === id).name + ' 추가. 총 ' + hsTotals().total + '학점');
 }
 
 function hsDragStart(el, e) {
@@ -195,51 +203,47 @@ function hsDragEnd(el) {
 function hsDragOver(e, el) {  
   e.preventDefault();  
   e.dataTransfer.dropEffect = 'copy';  
-  if (hsDragId) {    
-    const col = HS_TYPE_COLOR[HS_SUBJECTS.find(x => x.id === hsDragId)?.type] || {};    
-    if (col.c) { el.style.borderColor = col.c; el.style.background = col.l; }  
-  }
+  if (hsDragId) el.classList.add('drag-over');
 }
 
-function hsDragLeave(el) {  
-  el.style.borderColor = 'transparent';  
-  el.style.background = '';
+function hsDragLeave(el) {
+  el.classList.remove('drag-over');
 }
 
-function hsDrop(e, el) {  
-  e.preventDefault();  
-  hsDragLeave(el);  
-  const sem = el.dataset.sem;  
-  if (hsDragId && sem) { hsGrid[sem].push({id:hsDragId,mode:'solo',credit:HS_SUBJECTS.find(x => x.id === hsDragId)?.credit}); hsRefresh(); }  
+function hsDrop(e, el) {
+  e.preventDefault();
+  hsDragLeave(el);
+  if (hsDragId && el.dataset.sem) placeAndRefresh(el.dataset.sem, hsDragId);
   hsDragId = null;
 }
 
-function hsMobSelect(id) {  
-  if (hsMobSelId === id) {    
-    document.getElementById('sp_' + id)?.classList.remove('mob-sel');    
-    hsMobSelId = null; return;  
-  }  
-  if (hsMobSelId) document.getElementById('sp_' + hsMobSelId)?.classList.remove('mob-sel');  
-  hsMobSelId = id;  
-  document.getElementById('sp_' + id)?.classList.add('mob-sel');
+function hsMobSelect(id) {
+  setSelection(hsMobSelId === id ? null : id);
+  hsRefresh();
+  announce(hsMobSelId ? '추가할 학기를 선택하세요.' : '과목 선택 해제');
 }
 
-function hsMobDrop(sem) {  
-  if (!hsMobSelId) return;  
-  hsGrid[sem].push({id:hsMobSelId,mode:'solo',credit:HS_SUBJECTS.find(x => x.id === hsMobSelId)?.credit});  
-  document.getElementById('sp_' + hsMobSelId)?.classList.remove('mob-sel');  
-  hsMobSelId = null;  
-  hsRefresh();
+function hsMobDrop(sem) {
+  if (hsMobSelId) return placeAndRefresh(sem, hsMobSelId);
+  const picker = document.getElementById('simPicker');
+  picker.dataset.sem = sem;
+  document.getElementById('simPickerTitle').textContent = HS_SEMS.find(t => t.key === sem).label + ' 과목 추가';
+  picker.showModal();
 }
 
-function hsRemove(sem, idx) {  
-  hsGrid[sem].splice(idx, 1);  
-  hsRefresh();
+function hsRemove(sem, idx) {
+  hsGrid[sem].splice(idx, 1);
+  hsRefresh(sem);
+  announce('과목 제거. 총 ' + hsTotals().total + '학점');
 }
 
-function hsReset() {  
-  Object.keys(hsGrid).forEach(k => hsGrid[k] = []);  
+async function hsReset() {
+  if (!await uiConfirm('편성한 과목을 모두 지울까요?', { okLabel:'초기화' })) return;
+  Object.keys(hsGrid).forEach(k => hsGrid[k] = []);
+  setSelection(null);
   hsRefresh();
+  document.querySelector('.sim-pal-card')?.focus();
+  announce('편성표를 초기화했습니다.');
 }
 
 function hsCopyText() {
@@ -260,19 +264,23 @@ function hsCopyText() {
   return lines.join('\n');
 }
 
-function hsCopy(btn) {
-  clipboardWriteText(hsCopyText());
-  const orig = btn.textContent;
-  btn.textContent = '복사됨!'; setTimeout(() => btn.textContent = orig, 1500);
+async function hsCopy(btn) {
+  if (await clipboardWriteText(hsCopyText())) showCopied(btn);
+  else uiToast('표를 복사하지 못했습니다. 브라우저에서 클립보드 권한을 확인하세요.', { isErr:true });
 }
 
 export { renderSimulator };
 // 테스트 전용: 편성 상태 주입 + 합계·복사 텍스트 (tools/test.mjs)
-export const __simTest = { setGrid(g) { Object.keys(hsGrid).forEach(k => hsGrid[k] = (g[k] || []).slice()); }, hsTotals, hsCopyText, hsSetCredit, grid: () => hsGrid };
+export const __simTest = { setGrid(g) { Object.keys(hsGrid).forEach(k => hsGrid[k] = (g[k] || []).slice()); }, hsTotals, hsCopyText, hsSetCredit, hsPlace, grid: () => hsGrid };
 
 // ── 이벤트 위임 등록 (인라인 핸들러 대체 — 드래그 이벤트 포함) ──
 registerActions('click', {
-  'sim:cardNoop': function(el, e) { e.stopPropagation(); }, // 배치 카드 클릭이 셀의 탭 배치로 번지지 않게
+  'sim:pick': (el, e, id) => {
+    const dialog = el.closest('dialog');
+    dialog.close();
+    placeAndRefresh(dialog.dataset.sem, id);
+  },
+  'sim:close': el => el.closest('dialog').close(),
   'sim:remove':   function(el, e, sem, idx) { e.stopPropagation(); hsRemove(sem, idx); },
   'sim:mobDrop':  function(el, e, sem) { hsMobDrop(sem); },
   'sim:select':   function(el, e, id) { hsMobSelect(id); },
@@ -281,7 +289,10 @@ registerActions('click', {
 });
 registerActions('change', {
   'sim:mode': function(el, e, sem, idx) { hsSetMode(sem, idx, el.value); },
-  'sim:credit': function(el, e, sem, idx) { hsSetCredit(sem, idx, el.value); },
+  'sim:credit': function(el, e, sem, idx) {
+    hsSetCredit(sem, idx, el.value);
+    announce('총 ' + hsTotals().total + '학점');
+  },
 });
 registerActions('dragstart', { 'sim:dragStart': function(el, e) { hsDragStart(el, e); } });
 registerActions('dragend',   { 'sim:dragEnd':   function(el) { hsDragEnd(el); } });

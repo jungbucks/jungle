@@ -176,9 +176,17 @@ function lpAddRow() {
   lessonState.rows.push(lpNewRow());
   lpSave(); lpRerender();
 }
-function lpDeleteRow(i) {
+async function lpDeleteRow(i) {
+  const row = lessonState.rows[i];
+  if (!row) return;
+  if (row.content || row.domain || row.linkedCodes.length || row.methods.length || row.evalMethods.length || row.hours != null || row.kind !== 'lesson') {
+    if (!(await uiConfirm(lpJumpLabel(row, i) + '의 수업계획을 삭제할까요?', {okLabel:'행 삭제'}))) return;
+    if (row !== lessonState.rows[i]) return;
+  }
   lessonState.rows.splice(i, 1);
   lpSave(); lpRerender();
+  const next = document.querySelectorAll('.lp-table tr[data-row]');
+  (next[Math.min(i, next.length - 1)] || document.querySelector('.lp-add-row-btn'))?.focus();
 }
 function lpUpdateMW(i, el) {
   const raw = el.textContent.trim();
@@ -186,6 +194,8 @@ function lpUpdateMW(i, el) {
   lessonState.rows[i].monthWeek = p ? p.m + '/' + p.w : raw;
   lpSave();
   el.textContent = lpFormatMW(lessonState.rows[i].monthWeek);
+  const option = document.getElementById('lpJump')?.options?.[i + 1];
+  if (option) option.textContent = lpJumpLabel(lessonState.rows[i], i);
   el.classList.toggle('bad', !!raw && !p);
   el.setAttribute('aria-invalid', raw && !p ? 'true' : 'false');
 }
@@ -365,12 +375,12 @@ function lpCopyHtml() {
   }).join('');
   return `<table border="1" style="border-collapse:collapse"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
-async function lpCopy() {
+async function lpCopy(trigger) {
   if (!lessonState.generated || !lessonState.rows.length) return;
   const plain = lpCopyPlain();
   const ok = (await clipboardWriteHTML(lpCopyHtml(), plain)) || (await clipboardWriteText(plain));
   if (!ok) { uiToast('복사에 실패했습니다.', { isErr: true }); return; }
-  const btn = document.querySelector('.lp-copy-btn');
+  const btn = trigger || document.querySelector('.lp-copy-btn');
   if (btn) { const t = btn.textContent; btn.textContent='복사됨!'; setTimeout(()=>btn.textContent=t, 1500); }
 }
 function lpRerender() {
@@ -384,11 +394,14 @@ function lpMultiHtml(i, field, options, label) {
   const sel = new Set(row[field]);
   if (disabled) return `<span class="lp-na" aria-label="${label} 해당 없음">—</span>`;
   return `<details class="lp-multi">
-    <summary aria-label="${label} 선택"><span id="lpSum_${field}_${i}">${esc(row[field].join(', ') || '선택')}</span></summary>
+    <summary aria-label="${i + 1}행 ${label} 선택"><span id="lpSum_${field}_${i}">${esc(row[field].join(', ') || '선택')}</span></summary>
     <div class="lp-multi-list" role="group" aria-label="${label}">
       ${options.map(m => `<label><input type="checkbox"${sel.has(m) ? ' checked' : ''} data-onchange="lp:multi" data-args="${esc(JSON.stringify([i, field, m]))}">${esc(m)}</label>`).join('')}
     </div>
   </details>`;
+}
+function lpJumpLabel(row, i) {
+  return (i + 1) + '행 · ' + (lpFormatMW(row.monthWeek) || '주차 미정');
 }
 function renderLessonTable(selSubj) {
   const domains = selSubj && selSubj.domains ? selSubj.domains : [];
@@ -412,27 +425,33 @@ function renderLessonTable(selSubj) {
       ? `${row.mixedDomains && row.mixedDomains.length > 1 ? `<span class="lp-mixed" title="${esc(row.mixedDomains.join(' · '))}">${row.mixedDomains.map(romOf).join('·')} 단원 섞임</span>` : ''}<div class="lp-domain-row"><select class="lp-select" data-onchange="lp:domain" data-args="${ai}" aria-label="${i + 1}행 단원">${domOpts}</select><button type="button" class="lp-fill-down" data-onclick="lp:fillDown" data-args="${ai}" title="아래 빈 행에 이 단원 적용" aria-label="${i + 1}행 단원을 아래 빈 행에 적용"${row.domain ? '' : ' disabled'}>↓</button></div>`
       : `<span class="lp-kind-tag">${LP_KIND_LABEL[row.kind]}</span>`;
     const stdCell = isLesson
-      ? `${codesHtml}<button class="lp-add-std" data-onclick="lp:openModal" data-args="${ai}">+ 성취기준</button>`
-      : `<span class="lp-na">${row.linkedCodes.length ? `성취기준 ${row.linkedCodes.length}개 보관 중 (수업으로 바꾸면 복원)` : '—'}</span>`;
-    return `<tr data-row="${i}" class="${lpRowClass(row)}">
-      <td><div class="lp-mw${mwBad ? ' bad' : ''}" contenteditable="true" role="textbox" aria-label="${i + 1}행 월/주 (예: 3/1)"${mwBad ? ' aria-invalid="true"' : ''} data-onblur="lp:mw" data-args="${ai}">${esc(lpFormatMW(row.monthWeek))}</div></td>
+      ? `${codesHtml}<button class="lp-add-std" aria-label="${i + 1}행 성취기준 선택" data-onclick="lp:openModal" data-args="${ai}">+ 성취기준</button>`
+      : `<span class="lp-na${row.linkedCodes.length ? '' : ' lp-blank'}">${row.linkedCodes.length ? `성취기준 ${row.linkedCodes.length}개 보관 중 (수업으로 바꾸면 복원)` : '—'}</span>`;
+    return `<tr data-row="${i}" tabindex="-1" class="${lpRowClass(row)}">
+      <td class="lp-date-cell" data-field="월/주"><div class="lp-mw${mwBad ? ' bad' : ''}" contenteditable="true" role="textbox" aria-label="${i + 1}행 월/주 (예: 3/1)"${mwBad ? ' aria-invalid="true"' : ''} data-onblur="lp:mw" data-args="${ai}">${esc(lpFormatMW(row.monthWeek))}</div></td>
       ${hasHours ? `<td class="lp-hours">${row.hours != null ? esc(row.hours) + '차시' : '—'}</td>` : ''}
-      <td><select class="lp-select lp-kind-select" data-onchange="lp:kind" data-args="${ai}" aria-label="${i + 1}행 유형">${kindOpts}</select></td>
-      <td>${domainCell}</td>
+      <td class="lp-kind-cell" data-field="유형"><select class="lp-select lp-kind-select" data-onchange="lp:kind" data-args="${ai}" aria-label="${i + 1}행 유형">${kindOpts}</select></td>
+      <td class="lp-unit-cell" data-field="단원명">${domainCell}</td>
       <td class="lp-std-cell">${stdCell}</td>
-      <td><textarea class="lp-content" rows="2" data-oninput="lp:content" data-args="${ai}" aria-label="${i + 1}행 학습 내용" placeholder="학습 내용">${esc(row.content)}</textarea></td>
-      <td>${lpMultiHtml(i, 'methods', LP_METHODS, '수업방법')}</td>
-      <td>${lpMultiHtml(i, 'evalMethods', LP_EVAL_METHODS, '평가방법')}</td>
-      <td><button class="lp-del-row" data-onclick="lp:delRow" data-args="${ai}" aria-label="${i + 1}행 삭제">✕</button></td>
+      <td class="lp-task-cell" data-field="학습 내용"><textarea class="lp-content" rows="2" data-oninput="lp:content" data-args="${ai}" aria-label="${i + 1}행 학습 내용" placeholder="학습 내용">${esc(row.content)}</textarea></td>
+      <td data-field="수업방법">${lpMultiHtml(i, 'methods', LP_METHODS, '수업방법')}</td>
+      <td data-field="평가방법">${lpMultiHtml(i, 'evalMethods', LP_EVAL_METHODS, '평가방법')}</td>
+      <td class="lp-remove-cell"><button class="lp-del-row" data-onclick="lp:delRow" data-args="${ai}" aria-label="${i + 1}행 삭제">✕</button></td>
     </tr>`;
   }).join('');
   const nCollected = collected.filter(c => c.sid === planCtx.get().subjectId).length;
   return `<div class="lp-tools">
       <button class="pbtn sec" data-onclick="lp:auto" title="이 과목의 성취기준을 수업 주차 수에 맞게 순서대로 나눠 넣습니다">자동 배분</button>
       <button class="pbtn sec" data-onclick="lp:fillCollected"${nCollected ? '' : ' disabled'} title="담은 성취기준을 빈 수업 주차에 순서대로 넣습니다">담은 성취기준으로 채우기${nCollected ? ` (${nCollected})` : ''}</button>
-      <span class="lp-legend"><i class="lp-row-exam"></i>정기시험 <i class="lp-row-event"></i>학교행사 <i class="lp-row-vacation"></i>방학 <i class="lp-row-perf"></i>수행평가</span>
+      <span class="lp-legend"><span><i class="lp-row-exam"></i>정기시험</span><span><i class="lp-row-event"></i>학교행사</span><span><i class="lp-row-vacation"></i>방학</span><span><i class="lp-row-perf"></i>수행평가</span></span>
     </div>
-    <p class="scroll-hint" aria-hidden="true">← 옆으로 밀어 보기</p>
+    <div class="plan-jump">
+      <select id="lpJump" data-onchange="lp:jump" aria-label="수업 주차로 이동">
+        <option value="">주차로 이동</option>
+        ${lessonState.rows.map((r,i) => `<option value="${i}">${esc(lpJumpLabel(r, i))}</option>`).join('')}
+      </select>
+      <button type="button" class="pbtn sec" data-onclick="lp:copy"${lessonState.rows.length ? '' : ' disabled'}>표 복사</button>
+    </div>
     <div class="lp-table-wrap scroll-fade">
     <table class="lp-table">
       <thead><tr>
@@ -463,7 +482,7 @@ function renderLessonPlan() {
     const err = lpWeekError(val);
     return `<div class="eval-field">
           <label class="eval-label" for="lpWeek_${which}">${label} <span class="lp-week-fmt">월/주</span></label>
-          <input type="text" id="lpWeek_${which}" class="lp-week-input" value="${esc(val)}" placeholder="3월 1주 (예: 3/1)" inputmode="numeric" aria-invalid="${err ? 'true' : 'false'}" aria-describedby="lpWeekNote_${which}" data-oninput="lp:${which}MW">
+          <input type="text" id="lpWeek_${which}" class="lp-week-input" value="${esc(val)}" placeholder="예시 3/1" aria-invalid="${err ? 'true' : 'false'}" aria-describedby="lpWeekNote_${which}" data-oninput="lp:${which}MW">
           <span class="lp-week-note${err ? ' err' : ''}" id="lpWeekNote_${which}" aria-live="polite">${esc(err || lpFormatMW(val))}</span>
         </div>`;
   };
@@ -475,7 +494,7 @@ function renderLessonPlan() {
       <div class="eval-settings-row lp-settings-row">
         ${weekField('start', '시작 주차', lessonState.startMW)}
         ${weekField('end', '종료 주차', lessonState.endMW)}
-        <div class="eval-field" style="flex-direction:row;gap:8px;align-items:center;flex-wrap:wrap">
+        <div class="plan-actions">
           ${!lessonState.generated && fromPanel.length ? `<button class="eval-gen-btn" data-onclick="lp:generateCollected">담은 기준 ${fromPanel.length}개로 계획표 생성</button>` : ''}
           <button class="${!lessonState.generated && fromPanel.length ? 'pbtn sec' : 'eval-gen-btn'}" data-onclick="lp:generate">${!lessonState.generated && fromPanel.length ? '빈 계획표 생성' : '계획표 생성'}</button>
           <button class="pbtn pri lp-copy-btn" data-onclick="lp:copy"${!lessonState.generated?' disabled':''}>표 복사</button>
@@ -502,7 +521,7 @@ export const __lpTest = { genWeeks: lpGenWeeks, status: lpStatus, planByDomain: 
 registerActions('click', {
   'lp:generate':  function() { lpGenerate(); },
   'lp:generateCollected': function() { if (!lessonState.generated) lpGenerate(true); },
-  'lp:copy':      function() { lpCopy(); },
+  'lp:copy':      function(el) { lpCopy(el); },
   'lp:reset':     function() { lpReset(); },
   'lp:addRow':    function() { lpAddRow(); },
   'lp:delRow':    function(el, e, i) { lpDeleteRow(i); },
@@ -518,6 +537,13 @@ registerActions('input', {
   'lp:content': function(el, e, i) { lpSetContent(i, el.value); },
 });
 registerActions('change', {
+  'lp:jump': el => {
+    if (el.value === '') return;
+    const row = document.querySelector('.lp-table tr[data-row="' + Number(el.value) + '"]');
+    el.value = '';
+    row?.focus({preventScroll:true});
+    row?.scrollIntoView({block:'start', behavior:'instant'});
+  },
   'lp:domain':     function(el, e, i) { lpSetDomain(i, el.value); },
   'lp:kind':       function(el, e, i) { lpSetKind(i, el.value); },
   'lp:multi':      function(el, e, i, field, value) { lpToggleMulti(i, field, value, el.checked); },

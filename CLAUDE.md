@@ -5,9 +5,9 @@
 > **🔥 현재 최우선(2026-07-12): E-BOOK 만료 링크 정리(ROADMAP §5-2 = §0 U4).** 단, 48개 전수 점검서 하드 다운(404) 0건 — "소프트 로트"(200인데 특정 책만 내려감)만 남아 응급은 아니며, 확인·교체는 사용자 몫. 나머지 최우선 2개(성적 산출기 v2·계산 단위 테스트)는 ✅ 완료. 상세·다음 순위는 ROADMAP §5(**2026-07-14에 3개월 실행 로드맵으로 갱신** — §4·§7과 충돌 시 §5 우선).
 > 이 프로젝트는 최근 JS가 다수 파일로 분화됨. **아래 매핑 표를 믿되, 수정 전 실제 파일을 한 번 더 열어 확인**(추측 금지).
 
-## 구조 (실측 2026-07-09)
+## 구조 (2026-12-26 갱신)
 
-- **로드 순서**: `<head>`의 `theme-init.js`(classic, 첫 페인트 전 다크 테마 결정 — modulepreload 대상 아님) → index.html 하단 `data.js`(classic) → `boot.js`(classic) → `app.js`(`type=module`). 나머지 assets/*.js는 app.js가 import하는 ES 모듈. modulepreload 목록(index.html 9~31행)이 프리로드 관리.
+- **로드 순서**: `<head>`의 `theme-init.js`(classic, 첫 페인트 전 다크 테마 결정 — modulepreload 대상 아님) → index.html 하단 `data.js`(classic) → `boot.js`(classic) → `app.js`(`type=module`). 나머지 assets/*.js는 app.js가 import하는 ES 모듈. index.html의 modulepreload 목록이 프리로드를 관리한다.
 - **데이터**: 전부 `assets/data.js`(classic script, `const` 전역). ACHIEVEMENTS·SUBJECTS·CONTENT_SYS(내용 체계, 키 "과목id||영역명")·HS_SUBJECTS·RECOMMENDED_SITES·SW_DATA·APPSTORE_APPS 등. `boot.js`가 이 전역들을 `window.*`로 브리지.
 - **CSP**: `script-src 'self'`(인라인 전면 차단). connect-src = self + generativelanguage.googleapis.com(Gemini) + date.nager.at(공휴일).
 
@@ -16,10 +16,10 @@
 | 고치려는 것 | 파일 |
 |---|---|
 | 성취기준·과목·사이트·앱 **데이터** | `assets/data.js` (+ 새 키는 boot.js 브리지 확인) |
-| 홈 화면 렌더·온보딩 | `assets/home.js` (이어서 작업하기는 planctx의 lesson·evalProgress 사용, 검색창 아래 업무 바로가기는 index.html 정적 셸) |
+| 홈 표지·도구 목록·최근 작업 | `assets/home.js`와 `assets/state.js`의 NAV·OV_SUBTABS·PLAN_TOOLS·AI_TOOLS. 표지와 업무 바로가기는 `index.html`에 두고 메뉴와 목록은 `node tools/shell.mjs`로 동기화한다. 이어서 작업하기는 planctx의 lesson·evalProgress를 읽는다. |
 | 성취기준 관련 기준·수업 자료 | `assets/resources.js`의 relatedFor·studyPaths·studyTools, `std-map/data/graph-data.js`의 개념 태그, `std-map/index.html#code=…`로 선택 |
-| 라우터·탭·검색·init·디스패치 | `assets/app.js` |
-| 교육과정 개요(지도·비교·안내·DS+AI) | `assets/overview.js` |
+| 라우터·탭·검색·모바일 메뉴·브라우저 제목·초기화 | `assets/app.js` |
+| 교육과정 개요·과목 비교·선택과목 가이드 | `assets/overview.js`. 영역과 개수는 SUBJECTS에서 읽고, 난이도와 수강 순서는 참고 의견으로 구분한다. |
 | 편성 시뮬레이터 | `assets/simulator.js` |
 | 성취기준 다중선택 공용 모달 | `assets/stdpicker.js` |
 | 담은 성취기준 패널 | `assets/collect.js` |
@@ -29,15 +29,16 @@
 | 루브릭 / 정기시험 출제 | `assets/rubric.js` / `assets/regexam.js` |
 | 성적 산출기 / 차시 계산기 | `assets/gradecalc.js` / `assets/chasi.js` |
 | 코드 변형 생성기 / AI 수업 아이디어 (메인 메뉴 "AI 도구", 해시 `#ai:codevar`·`#ai:idea` — `#ai` 단독은 인공지능 기초 과목) | `assets/codevar.js` / `assets/aiidea.js` (키 입력은 gemini.js `geminiKeyPanelHtml` 공용) |
-| Gemini API 공용 | `assets/gemini.js` |
+| 두 AI 도구의 요청문 미리보기·복사 및 선택형 Gemini 직접 생성 | `assets/gemini.js`. 입력과 예시, 복사에는 키와 네트워크가 필요 없다. |
 | 교과서 / 앱스토어 / 자료실(사이트·도구) | `assets/textbook.js` / `assets/appstore.js` / `assets/resources.js` |
 | 백업·복원 | `assets/backup.js` (BACKUP_KEYS 화이트리스트) |
 | 검색창 타자 애니메이션 | `assets/searchfx.js` |
 | 공용 유틸(esc·클립보드·registerActions·uiToast·uiConfirm·setAccent) | `assets/utils.js` |
 | 파생 상수 | `assets/state.js` |
 | 데이터 전역 브리지 + SW 등록 | `assets/boot.js` |
-| 스타일 전체 | `assets/style.css` |
-| 캐시 전략·CSP·정적 셸 | `sw.js` / `index.html` |
+| 정글 스타일과 적용 범위 | `assets/style.css`의 `:root`, 다크 토큰, 표지, `#main.workspace`. 검색 화면은 별도 범위다. 은하는 `std-map/map.css`를 쓴다. |
+| 캐시 전략·CSP·정적 셸 | `sw.js` / `index.html` / `tools/shell.mjs` |
+| 브라우저 검사 | `tools/site-ui-tests.mjs`, `tools/standards-ui-tests.mjs`, `tools/resources-ui-tests.mjs`. 실행 환경은 [검증 안내](tools/README.md)를 따른다. |
 | 배포 전 검증기 | `tools/verify.mjs`([1]~[4] 정적 + [5]·[6] 호출) + `tools/test.mjs`(계산 단위 테스트, verify [5]가 호출) + `tools/render.mjs`(화면 카탈로그) + `tools/invariants.mjs`(렌더 불변식 규칙, verify [6]이 호출) |
 
 ## 선생님 웹앱 썸네일 다시 찍기 (2026-11)
@@ -60,7 +61,7 @@
 4. **ACHIEVEMENTS 키 접미사 체계**: 고등 `_고`, 정보과학 `_cs`(utils.js `cid` 헬퍼가 `domainName+'_고'/'_cs'` 생성, 현재 line 252). 새 과목 추가 시 **키 충돌부터 확인**. 데이터는 data.js.
 5. **색상 hex 하드코딩 금지 → `:root` 토큰만.** 예외: 클립보드로 한글(HWP)/워드에 붙여넣는 HTML을 만드는 코드(`achv.js`, `rubric.js`, `evalplan.js` 표 미리보기)는 CSS 변수가 해석 안 되므로 **리터럴 hex 유지**. data.js의 과목별 색 데이터도 그대로.
 6. **복사 기능은 한글 붙여넣기 호환 최우선**: 탭 구분값(TSV)·빈 줄 제거, 필요 시 clipboardWriteHTML(스타일 인라인).
-7. **13px 미만 텍스트 금지**(12px는 배지·칩 하한). 본문성은 15px+.
+7. **새 화면 글자 크기**는 보조 문구 13px 이상, 본문 15~16px, 작은 화면 입력 16px 이상을 쓴다. 조작 영역은 44px를 기본으로 한다.
 8. **인라인 이벤트 핸들러(onclick=) 금지** — CSP에 조용히 차단됨. `data-onclick`/`-oninput`/`-onchange` + utils `registerActions()` 위임. 인라인 `<script>`도 금지(외부 파일 + ASSETS + modulepreload 등록).
 9. **첫 페인트 = 최종 레이아웃**(규칙 10): index.html 정적 셸(탭·홈 상단)이 renderTabs()/renderHome() 출력과 동일. **메뉴 순서·묶음의 원천은 `state.js` NAV 하나** — 바꾼 뒤 `node tools/shell.mjs`로 정적 셸을 다시 만든다(불변식 static-shell-matches-render가 어긋남을 잡는다, 2026-10).
 10. **브랜드**: 'JunGLE'(Jun 소문자+GLE 대문자)·잎 로고 = `--brand` 딥그린. 구글 패러디(무지개 4색·"행운을 믿어요") 복원 금지. 새 아이콘은 이모지 대신 stroke SVG(lucide 계열).
@@ -93,14 +94,14 @@
 | `cipher` | 암호의 세계 — 암호학 시각화 단일 HTML (6탭·브루트포스·해시) | 로컬 커밋 완료·**GitHub 저장소 생성 대기**(리모트 설정됨), 앱스토어 v29 등록 |
 | `poke-ethics` | 포케 딜레마 (AI 윤리, Moral Machine 무해화) + **연구 트랙**(논문) | v1.0 + 연구 문서 6종·파일럿 도구, 배포 보류 |
 | `lightcal` | 바탕화면 반투명 캘린더 위젯 (PS+WinForms) | v0.1, 실사용 검증 대기 |
-| `info-kachu` | 정보카츄 개인 서랍 (다크 slate+옐로 — 팔레트는 DESIGN.md §2-1) | 재구축 완료 |
+| `info-kachu` | 정보카츄 개인 서랍 (팔레트는 해당 프로젝트의 CLAUDE.md 참고) | 재구축 완료 |
 | 홈 폴더 | `python-tutorial.html`·`info_science_master.html` 단일 교육 페이지 | 완성 |
 | 참고 | `ml-lecture`(src→dist 빌드)·`markdown`(Obsidian 가이드) | 자체 CLAUDE.md 보유 |
 
 ## 문서 상호 참조
 
 - **CLAUDE.md**(이 문서): 구조·매핑·절대 규칙·절차 — 최우선 진입점.
-- **DESIGN.md**: 고정 토큰(변경 금지) + 디자인 감각의 언어화. UI를 만들거나 바꾸기 전 필독.
+- **[DESIGN.md 2판](DESIGN.md)**은 화면을 만들거나 바꾸기 전에 읽는다. 교사의 첫 조작과 최종 결과를 먼저 정하고 화면 유형별 구성, 색과 글자, 상태·데이터 보호, 출고 조건을 적용한다.
 - **DECISIONS.md**: 새 파일 vs 확장, storage 선택, 접근성 최소선, "물어볼 조건" 등 애매할 때의 판단 기준.
 - **ROADMAP.md**: 6개월 계획·백로그·기술부채·완료 이력.
 - **CLAUDE.archive.md**: 이 문서로 압축되기 전 상세 규칙·이력 원본(참고용).
