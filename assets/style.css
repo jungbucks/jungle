@@ -2,7 +2,8 @@
 @font-face{font-family:'Pretendard';src:url('fonts/PretendardVariable.woff2') format('woff2');font-weight:45 920;font-style:normal;font-display:swap}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
-  --plan-sticky-top:99px; /* 헤더(58)+서브탭 바(41) — 페이지 기준 sticky 머리행 */
+  --header-height:58px;
+  --plan-sticky-top:calc(var(--header-height) + 41px); /* 기본 과목 바 */
   --surface:#FFFFFF;
   --code-paper:#1E1E2E; --code-ink:#CDD6F4; --code-rule:#69748A;
   /* 정글 2세대. 아래 역할은 다크 모드에서도 같은 이름을 쓴다. */
@@ -60,25 +61,37 @@ body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-s
 input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 
 /* HEADER */
-.header{background:#fff;border-bottom:1px solid var(--g200);position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.header-inner{max-width:1200px;margin:0 auto;padding:0 20px;display:flex;align-items:stretch;height:58px}
-.header-brand{background:none;border:none;border-right:1px solid var(--g150,#EBEBEB);cursor:pointer;font-size:18px;font-weight:700;color:var(--g900);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;line-height:1;padding-right:20px;margin-right:2px;white-space:nowrap;font-family:inherit;transition:color .15s;flex-shrink:0}
-.header-brand:hover{color:var(--brand)}
+.header{background:var(--surface);border-bottom:1px solid var(--rule);position:sticky;top:0;z-index:100}
+.header-inner{max-width:1200px;margin:0 auto;padding:0 20px;display:flex;align-items:stretch;height:var(--header-height)}
+.header-brand{background:none;border:none;cursor:pointer;font-size:18px;font-weight:700;color:var(--ink);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;line-height:1;padding-right:20px;margin-right:28px;white-space:nowrap;font-family:inherit;transition:color var(--ease-ui);flex-shrink:0}
+.header-brand:hover,.gl-mark{color:var(--brand)}
 .header-brand small{font-size:13px;font-weight:400;color:var(--g500)}
-/* 구글 스타일 JunGLE 워드마크 (J-파 u-빨 n-노 G-파 L-초 E-빨) */
-.gl-mark{color:var(--brand)}
 .header-brand:hover .gl-mark{filter:brightness(1.3)}
-.tabs{display:flex;gap:0;overflow-x:auto;scrollbar-width:none;flex:1;min-width:max-content}
-.tabs::-webkit-scrollbar{display:none}
-.tab{background:none;border:none;border-bottom:3px solid transparent;box-sizing:border-box;cursor:pointer;padding:0 18px;height:58px;line-height:1;font-size:17px;font-weight:600;color:var(--g500);white-space:nowrap;transition:color .15s,border-color .15s;font-family:inherit;display:flex;align-items:center;flex-direction:column;justify-content:center;flex-shrink:0}
-.tab::after{content:attr(data-text);display:block;font-weight:700;height:0;visibility:hidden;overflow:hidden;pointer-events:none}
-.tab-inner{display:inline-flex;align-items:center;gap:4px;line-height:1}
-.tab:hover{color:var(--g800)}
-.tab.active{font-weight:700}
+.tabs{display:flex;gap:6px;flex:1;min-width:0;align-items:center}
+.tab{display:flex;align-items:center;justify-content:center;gap:6px;height:var(--header-height);background:none;border:none;border-bottom:3px solid transparent;cursor:pointer;padding:0 18px;line-height:1;font-size:16px;font-weight:630;color:var(--g700);white-space:nowrap;transition:color var(--ease-ui),border-color var(--ease-ui);font-family:inherit}
+.tab[data-section="overview"],.subtab-bar[data-section="overview"]{--section-ink:var(--curr-dark);--section-paper:var(--curr-soft)}
+.tab[data-section="evalplan"],.subtab-bar[data-section="evalplan"]{--section-ink:var(--plan-dark);--section-paper:var(--plan-soft)}
+.tab[data-section="aitools"],.subtab-bar[data-section="aitools"]{--section-ink:var(--ovr-dark);--section-paper:var(--ovr-soft)}
+.tab.active{font-weight:780;color:var(--section-ink,var(--brand));border-bottom-color:currentColor}
+.tab:not(.active):hover{background:var(--g50);color:var(--brand)}
+.tab-suggest{border:0;margin-left:auto;font-size:14px;padding:0 8px;color:var(--g600)}
+.tab:focus-visible,.library-links a:focus-visible,.subtab-bar[data-section] .subtab:focus-visible{outline:2px solid var(--focus-ink);outline-offset:-3px}
+
+/* 자료실은 누를 때만 펼친다. 설명은 링크 이름과 구별한다. */
+.nav-library{display:flex;position:relative}
+.nav-library .tab{gap:9px}
+.nav-library .tab::after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+.nav-library .tab[aria-expanded=true]::after{transform:translateY(2px) rotate(-135deg)}
+.nav-library .tab[aria-expanded=true]{color:var(--brand);background:var(--brand-soft)}
+.library-links[hidden]{display:none}
+.library-links{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);width:264px;max-height:calc(100vh - 76px);max-height:calc(100dvh - 76px);overflow-y:auto;display:grid;padding:6px;border-radius:12px;background:var(--surface);box-shadow:0 10px 28px color-mix(in srgb,var(--brand-dark) 14%,transparent);border:1px solid var(--rule)}
+.library-links a{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--ink);font-weight:650;font-size:15px;line-height:1.45;text-decoration:none;padding:10px 12px;border-radius:var(--control-radius);min-height:48px}
+.library-links small{color:var(--g600);font-weight:480;font-size:13px}
+.library-links a:hover,.library-links a:focus-visible,.library-links a[aria-current=page]{background:var(--brand-soft);color:var(--brand)}
 
 /* HAMBURGER */
-/* 테마 토글: 데스크톱은 메뉴 오른쪽 끝, 1219px 이하(햄버거)에서는 드로어 항목으로 */
-.theme-toggle{display:flex;align-items:center;justify-content:center;align-self:center;width:40px;height:40px;margin-left:6px;padding:0;border:none;border-radius:8px;background:none;color:var(--g600);cursor:pointer;flex-shrink:0;transition:background .15s,color .15s}
+/* 테마 토글: 데스크톱은 메뉴 오른쪽 끝, 820px 미만(햄버거)에서는 드로어 항목으로 */
+.theme-toggle{display:flex;align-items:center;justify-content:center;align-self:center;width:var(--target);height:var(--target);margin-left:6px;padding:0;border:none;border-radius:8px;background:none;color:var(--g600);cursor:pointer;flex-shrink:0;transition:background .15s,color .15s}
 .theme-toggle:hover{background:var(--g100);color:var(--g900)}
 .theme-toggle:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .theme-ico{width:20px;height:20px;flex-shrink:0}
@@ -86,7 +99,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 [data-theme="dark"] .theme-toggle .theme-ico-moon{display:none}
 [data-theme="dark"] .theme-toggle .theme-ico-sun{display:block}
 .nav-theme{gap:10px;margin-top:4px;border-top:1px solid var(--g100)}
-.hamburger{display:none;flex-direction:column;justify-content:center;gap:5px;background:none;border:none;cursor:pointer;padding:8px;border-radius:8px;margin-left:auto;flex-shrink:0;transition:background .15s}
+.hamburger{display:none;flex-direction:column;align-items:center;justify-content:center;min-width:var(--target);gap:5px;background:none;border:none;cursor:pointer;padding:8px;border-radius:8px;margin-left:auto;flex-shrink:0;transition:background .15s}
 .hamburger:hover{background:var(--g100)}
 .hamburger span{display:block;width:22px;height:2px;background:var(--g700);border-radius:2px;transition:transform .22s,opacity .22s}
 .hamburger.open span:nth-child(1){transform:translateY(7px) rotate(45deg)}
@@ -122,11 +135,8 @@ body:has(.nav-drawer[open]){overflow:hidden}
 /* SUBTAB BAR */
 /* 가로로 넘치는 서브탭: 스크롤은 안쪽(.subtab-bar-inner)이 맡고, 바깥 상자(.subtab-box)가 양 끝 페이드+화살표를 얹는다.
    .can-prev/.can-next는 app.js updateSubtabArrows()가 스크롤 위치로 켠다(더 볼 탭이 있는 쪽에만 보임). */
-.subtab-bar{background:var(--g50);border-bottom:1px solid var(--g200);position:sticky;top:58px;z-index:99;display:none}
+.subtab-bar{background:var(--g50);border-bottom:1px solid var(--g200);position:sticky;top:var(--header-height);z-index:99;display:none}
 .subtab-bar.visible{display:block}
-/* 자료실 네 화면은 헤더 바로 아래에서 시작한다. 페이지 안쪽 교과서 탭 등은 그대로 유지. */
-.subtab-bar:not(.visible) ~ .main .ov-head{padding-top:20px}
-@media(max-width:760px){.subtab-bar:not(.visible) ~ .main .ov-head{padding-top:16px}}
 .subtab-box{position:relative;max-width:1200px;margin:0 auto}
 .subtab-bar-inner{padding:0 20px;display:flex;gap:0;height:40px;overflow-x:auto;scrollbar-width:none}
 .subtab-bar-inner::-webkit-scrollbar{display:none}
@@ -145,6 +155,17 @@ body:has(.nav-drawer[open]){overflow:hidden}
 .subtab-ext:hover,.subtab-ext:focus-visible{color:var(--curr);border-bottom-color:transparent}
 .subtab-ico{width:15px;height:15px;flex-shrink:0}
 .subtab-ext-arrow{font-size:11px;opacity:.65;margin-left:-1px}
+
+/* 과목 바는 기존 한 줄 스크롤을 유지한다. 나머지는 도구 이름과 현재 위치만 보인다. */
+.subtab-bar[data-section]{background:var(--surface);border-color:var(--rule)}
+.subtab-bar[data-section] ~ #main{--plan-sticky-top:calc(var(--header-height) + 55px)}
+.subtab-bar[data-section] .subtab-bar-inner{align-items:center;gap:6px;height:54px}
+.subtab-bar[data-section] .subtab-arrow,.subtab-bar[data-section] .subtab::after{display:none}
+.subtab-bar[data-section] .subtab{font-size:15px;font-weight:560;height:var(--target);min-width:0;padding:0 16px;border:0;border-radius:var(--control-radius);color:var(--g600)}
+.subtab-bar[data-section] .subtab-ext{margin-left:auto;color:var(--brand)}
+.subtab-bar[data-section] .subtab:hover{background:var(--g100);color:var(--ink)}
+.subtab-bar[data-section] .subtab.active{background:var(--section-paper,var(--brand-soft));color:var(--section-ink,var(--brand));font-weight:760}
+
 
 /* SEARCH */
 .search-wrap{max-width:1200px;margin:14px auto;padding:0 20px;position:relative;display:flex;align-items:center;gap:8px}
@@ -589,7 +610,6 @@ span.astore-card-author{color:var(--brand)}
 #ds-ai-compare .dac-opening{margin-top:0}
 #ds-ai-compare .ov-head{padding-top:12px}
 .workspace .cmp-toggle-btn,.workspace .cmp-domain-nav button{min-height:var(--target);font-size:14px}
-.workspace .cmp-domain-nav{top:var(--plan-sticky-top)}
 @media(max-width:760px){
   .ov-index button{flex:auto;font-size:14px;padding:8px}
   .ov-wrap :is(.ov-table-box,.ov-table,.ov-table tbody){display:block;overflow:visible;min-width:0}
@@ -761,7 +781,7 @@ span.astore-card-author{color:var(--brand)}
 }
 /* WIKI */
 .fav-wrap{max-width:1200px;margin:0 auto;padding-bottom:48px}
-.fav-category{margin-bottom:32px;scroll-margin-top:118px}
+.fav-category{margin-bottom:32px;scroll-margin-top:calc(var(--plan-sticky-top) + 16px)}
 .fav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 .fav-card{background:#fff;border:1px solid var(--g200);border-radius:12px;padding:14px 16px;display:flex;flex-direction:row;gap:12px;align-items:flex-start;transition:box-shadow .15s,border-color .15s;text-decoration:none}
 .fav-card:hover{border-color:var(--rs-base,var(--brand));box-shadow:0 2px 10px rgba(0,0,0,.08)}
@@ -1126,7 +1146,7 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
 .cmp-toggle-btn{padding:9px 22px;border:none;background:#fff;font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;color:var(--g600);transition:all .15s}
 .cmp-toggle-btn.active{background:var(--g800);color:#fff}
 .cmp-toggle-btn:not(.active):hover{background:var(--g100)}
-.cmp-domain-nav{position:sticky;top:100px;z-index:90;display:flex;align-items:center;gap:16px;background:var(--g50);border-bottom:1px solid var(--g200);margin-bottom:24px;padding:4px 0}
+.cmp-domain-nav{position:sticky;top:var(--plan-sticky-top);z-index:90;display:flex;align-items:center;gap:16px;background:var(--g50);border-bottom:1px solid var(--g200);margin-bottom:24px;padding:4px 0}
 .cmp-domain-nav-label{flex-shrink:0;font-size:var(--fs-caption);color:var(--g500)}
 .cmp-domain-links{display:flex;gap:8px;min-width:0;overflow-x:auto;padding:4px}
 .cmp-domain-links button{flex-shrink:0;min-height:44px;padding:8px 12px;border:1px solid var(--g200);border-radius:8px;background:var(--surface);font:inherit;font-size:var(--fs-body);font-weight:600;color:var(--g700);cursor:pointer;white-space:nowrap;transition:border-color .15s}
@@ -1134,8 +1154,9 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
 .cmp-summary{margin:0 0 16px;font-size:var(--fs-body);line-height:1.7;color:var(--g700);word-break:keep-all}
 .cmp-summary strong{font-weight:600;color:var(--g900);margin-right:8px}
 .cmp-domain-block{margin-bottom:32px}
-@media(max-width:640px){.cmp-domain-nav{top:94px;gap:12px}.cmp-domain-links{gap:8px}.cmp-domain-nav-label{font-size:var(--fs-caption)}}
-.cmp-domain-title{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800;color:var(--g800);margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--g200);scroll-margin-top:176px}
+@media(max-width:640px){.cmp-domain-nav{gap:12px}.cmp-domain-links{gap:8px}.cmp-domain-nav-label{font-size:var(--fs-caption)}}
+/* 영역 이동 버튼과 안팎 여백, 하단선이 제목 위에 남는다. */
+.cmp-domain-title{--sticky-extra:calc(var(--target) + 17px);display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800;color:var(--g800);margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--g200)}
 .cmp-domain-dot{width:10px;height:10px;border-radius:50%;background:var(--g400);flex-shrink:0}
 .cmp-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .cmp-col{border-radius:10px;overflow:hidden;border:1.5px solid var(--g200)}
@@ -1224,21 +1245,37 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
 .chasi-alert-item.zero .chasi-alert-msg{color:var(--danger-dark)}
 .chasi-alert-reason{font-size:13px;color:var(--warn-dark);background:var(--warn-line);padding:2px 8px;border-radius:20px;white-space:nowrap}
 
-/* 탭 9개는 한 줄에 ~1050px가 필요하다. 768px에서만 햄버거로 바꾸면 769~1049px
-   (태블릿 가로·작은 노트북)에서 탭바가 뷰포트를 넘쳐 가로 스크롤이 생긴다.
-   → 1049px 이하는 전부 햄버거로 전환해 넘침을 없앤다. 2026-10 헤더에 테마 토글(46px)이 붙어 1099px로, AI 도구 탭이 더해져 1179px로, 메뉴명 '선생님 웹앱'으로 1219px로 올림. */
-@media(max-width:1219px){
-  .tabs{display:none}
-  .theme-toggle{display:none}
+/* 가로 820px부터 다섯 분류를 한 번에 볼 수 있다. */
+@media(min-width:820px) and (max-width:1040px){
+  .header-brand{margin-right:15px;padding-right:10px}
+  .tabs{gap:2px}
+  .tabs .tab:not(.tab-suggest){padding-inline:13px}
+  .subtab-bar[data-section] .subtab{padding-inline:13px}
+}
+@media(width < 820px){
+  .tabs,.theme-toggle{display:none}
   .hamburger{display:flex}
-  .header-brand{border-right:none;padding-right:0;margin-right:0}
+  .header-brand{padding-right:0;margin-right:0}
+  .subtab-bar[data-section] .subtab-bar-inner{gap:4px;height:auto;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));padding:5px 12px}
+  .subtab-bar[data-section] .subtab{font-size:14px;height:100%;min-height:var(--target);padding:4px;line-height:1.34;white-space:normal;word-break:keep-all;grid-column:span 3}
+  .subtab-bar[data-section="evalplan"] .subtab:nth-child(n+5),.subtab-bar[data-section="overview"] .subtab{grid-column:span 4}
+  .subtab-bar[data-section="aitools"] .subtab{grid-column:span 6}
+  .subtab-bar[data-section] .subtab-ext{margin:0;gap:2px}
+  .subtab-bar[data-section] .subtab-ico{display:none}
+  /* 두 줄짜리는 본문과 함께 스크롤해 표 머리와 주차 이동을 위한 자리를 남긴다. */
+  .subtab-bar:is([data-section="evalplan"],[data-section="overview"]){position:static}
+  .subtab-bar:is([data-section="evalplan"],[data-section="overview"]) ~ #main{--plan-sticky-top:calc(var(--header-height) + 1px)}
+}
+@media(max-width:384px){
+  .subtab-bar[data-section] .subtab-bar-inner{padding-inline:7px;gap:2px}
+  .subtab-bar[data-section] .subtab{font-size:13px;padding-inline:0}
+  .subtab .subtab-label{gap:3px}
 }
 
 @media(max-width:640px){
-  .header-inner{height:52px}
+  :root{--header-height:52px}
   .header-brand{font-size:15px}
   .header-brand small{display:none}
-  .subtab-bar{top:52px}
   .subtab{padding:0 10px;font-size:13px}
   .search-input{font-size:16px}
   /* 성취기준 검색 — 모바일 반응형 (데스크톱 불변) */
@@ -1402,12 +1439,6 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
 .eval-input-text:focus { border-color: var(--plan); }
 .eval-std-empty-hint { color: #9CA3AF; font-size: 13px; padding: 2px 0; }
 
-/* ===== 건의사항 탭 ===== */
-.tab-suggest { border-left: 1px solid var(--g200); color: var(--plan) !important; font-size: 15px; }
-.tab-suggest:hover { color: var(--plan-dark) !important; background: var(--plan-soft); border-radius: 0; }
-[data-theme="dark"] .tab-suggest { border-left-color: #334155; color: #A78BFA !important; }
-[data-theme="dark"] .tab-suggest:hover { background: #1E1A3E; }
-
 /* ===== DARK MODE TOGGLE BUTTON ===== */
 .dark-toggle {
   background: none; border: none; border-bottom: 3px solid transparent;
@@ -1560,8 +1591,7 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
 [data-theme="dark"] body { background: #0F172A; }
 
 /* --- Layout --- */
-[data-theme="dark"] .header { background: #1E293B; border-color: #334155; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
-[data-theme="dark"] .subtab-bar { background: #162132; border-color: #334155; }
+[data-theme="dark"] .subtab-bar:not([data-section]) { background: #162132; border-color: #334155; }
 [data-theme="dark"] .subtab-arrow.prev { background: linear-gradient(90deg,#162132 55%,transparent); }
 [data-theme="dark"] .subtab-arrow.next { background: linear-gradient(270deg,#162132 55%,transparent); }
 [data-theme="dark"] .site-footer { border-color: #253347; }
@@ -2159,11 +2189,8 @@ body:has(.home-guide-modal[open]){overflow:hidden}
 .aff-banner strong{color:var(--warn-dark);margin-right:6px}
 .aff-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px}
 .aff-subj{font-size:14px;font-weight:600;color:var(--g700)}
-/* 수업/평가계획 서브탭 그룹(준비·계획·평가 설계·성적) — 라벨은 탭이 아니라 작고 흐린 글자, 그룹 사이 세로 구분선 */
-.subtab-group{flex-shrink:0;align-self:center;font-size:12px;font-weight:600;color:var(--g500);padding:0 6px 0 12px;white-space:nowrap}
-.subtab-group:first-child{padding-left:0}
-.subtab-group.sep{margin-left:8px;border-left:1px solid var(--g200)}
-.subtab-label{display:inline-flex;align-items:center;gap:6px}
+/* 수업계획·평가계획의 작성 상태 */
+.subtab-label{display:inline-flex;align-items:center;gap:5px}
 .tab-status{display:inline-block;width:8px;height:8px;border-radius:50%;flex-shrink:0}
 .tab-status.st-none{border:1.5px solid var(--g400);background:transparent}
 .tab-status.st-draft{background:var(--warn)}
@@ -2259,7 +2286,6 @@ body:has(.home-guide-modal[open]){overflow:hidden}
 /* 수업/평가계획 화면 공통 컨테이너(2026-10): 바깥 폭·시작 위치를 통일(탭을 넘길 때 좌우로 흔들리던 문제), 좁아야 하는 내용만 안쪽에서 제한 */
 .plan-page{width:100%;max-width:none;margin-left:0;margin-right:0;box-sizing:border-box}
 .regexam-wrap.plan-page > :not(.ov-head){max-width:900px}
-@media(max-width:640px){:root{--plan-sticky-top:93px}}
 /* 결과 없음: 대체 검색어 칩·전체 과목 다시 찾기 */
 .no-res-suggest{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin-top:18px;font-size:14px;color:var(--g600)}
 .no-res-chip{font:inherit;font-size:14px;font-weight:600;min-height:36px;padding:6px 14px;border:1px solid var(--brand-line);border-radius:999px;background:var(--surface);color:var(--brand-dark);cursor:pointer}
@@ -2384,7 +2410,8 @@ button.ok > .ki{width:16px;height:16px}
 .workspace .ov-h2{font-size:var(--fs-display);font-weight:780;letter-spacing:-.02em;line-height:1.4}
 .workspace :is(.eval-wrap,.gc-wrap,.chasi-wrap,.sim-wrap,.codevar-wrap,.aiidea-wrap,.regexam-wrap)>.ov-head{padding-bottom:4px}
 .workspace :is(.plan-page,.aiidea-wrap,.codevar-wrap) .ov-eyebrow{display:none}
-.workspace :is(button,input,textarea,select,summary,[tabindex],[contenteditable]){scroll-margin-block:calc(var(--plan-sticky-top) + 16px) 24px}
+.workspace :is(button,input,textarea,select,summary,[tabindex],[contenteditable]){scroll-margin-block:calc(var(--plan-sticky-top) + var(--sticky-extra,0px) + 16px) 24px}
+@media(min-width:1081px){.workspace .lp-table{--sticky-extra:36px}}
 .workspace .plan-page :is(button,input,textarea,select,summary,[contenteditable]):focus-visible,.ctx-bar :is(button,select):focus-visible{outline:2px solid var(--plan-dark);outline-offset:2px}
 .workspace .plan-page :is(button,select,summary){touch-action:manipulation}
 .workspace .plan-page :is(.eval-settings,.eval-card,.chasi-section,.gc-table-box){border-radius:var(--panel-radius);border:1px solid var(--rule);box-shadow:none}

@@ -1935,7 +1935,7 @@ const SUBJECTS = [
       ]}
     ]
   },
-  { id:"evalplan", name:"수업/평가계획", type:"evalplan",
+  { id:"evalplan", name:"수업·평가", type:"evalplan",
     accent:"#7C3AED", aLight:"#F5F3FF", aDark:"#6D28D9", domains:[] },
   { id:"simulator", name:"고교과정 설계", type:"simulator",
     accent:"#2563EB", aLight:"#EFF6FF", aDark:"#1E40AF", domains:[] },

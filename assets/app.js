@@ -1,6 +1,6 @@
 import { kubaiIcon, showCopied, downloadStandards, matchesStandard, highlightStandard, uiToast, uiConfirm, initScrollFades, particle } from './utils.js';
 import { esc, safeUrl, hi, cid, announce, setAccent, resetAccent, initDelegation, registerActions, clipboardWriteText, clipboardWriteHTML, getAchvKey, findTextByCode } from './utils.js';
-import { HS_SUBTAB_ORDER, HS_SUBTAB_LABELS, NON_SUBJECT_TYPES, ALL_ITEMS, LP_SEM_DEFAULTS, HOME_CARD_META, NAV, OV_SUBTABS, PLAN_TOOLS, AI_TOOLS } from './state.js';
+import { HS_SUBTAB_ORDER, HS_SUBTAB_LABELS, NON_SUBJECT_TYPES, ALL_ITEMS, LP_SEM_DEFAULTS, HOME_CARD_META, NAV, OV_SUBTABS, PLAN_TOOLS, PLAN_FLOW, AI_TOOLS } from './state.js';
 import { renderSimulator } from './simulator.js';
 import { renderChasi } from './chasi.js';
 import { renderEvalPlan, evalSubjects, evalHideSummary, evalShowSummary, evalPlanSubtab, evalState, setEvalPlanSubtab } from './evalplan.js';
@@ -87,6 +87,7 @@ document.addEventListener('keydown', function(e) {
   if (stdPickerModal && stdPickerModal.style.display !== 'none') { stdPickerClose(); return; }
   const evalPreviewModal = document.getElementById('evalPreviewModal');  
   if (evalPreviewModal && evalPreviewModal.style.display !== 'none') { evalClosePreview(); return; }  
+  if (setLibraryOpen(false)) { document.getElementById('libraryToggle').focus(); return; }
   if (closePanel()) { document.getElementById('fab').focus(); return; }
   const card = e.target.closest?.('.std-card');
   const section = e.target.closest?.('.domain-section');
@@ -100,16 +101,6 @@ document.addEventListener('keydown', function(e) {
   }
 });
 
-// --- 수업/평가계획 서브탭: 업무 흐름 순서 그룹 (2026-10) ---
-const tool = key => ({ key, label: PLAN_TOOLS[key].label });
-const EP_GROUPS = [
-  { label: '준비',     tabs: [tool('chasi')] },
-  { label: '계획',     tabs: [tool('lesson'), tool('eval')] },
-  { label: '평가 설계', tabs: [tool('affective'), tool('rubric'), tool('regexam')] },
-  { label: '성적',     tabs: [tool('grade')] },
-];
-// AI 도구(코드 변형 생성기·AI 수업 아이디어)는 수업/평가계획에서 분리된 별도 메뉴. 해시 #ai:codevar / #ai:idea
-const AI_TABS = AI_TOOLS;
 let aiSubtab = 'codevar';
 // 계획 탭 상태 점: 없음 / 작성 중 / 완료 (현재 공통 기준의 과목·학기 기준)
 const STATUS_TEXT = { none: '아직 없음', draft: '작성 중', done: '완료' };
@@ -120,43 +111,52 @@ function planStatusDot(key) {
   return `<span class="tab-status st-${st}" aria-hidden="true" title="${STATUS_TEXT[st]}"></span><span class="sr-only">(${STATUS_TEXT[st]})</span>`;
 }
 
-// 도구 탭은 밝은 면과 어두운 면에 대응하는 글자색을 쓴다. 과목 탭은 기존 과목색을 유지한다.
-const NAV_INK = { evalplan:'var(--plan-dark)', aitools:'var(--ovr-dark)', textbook:'var(--book-dark)' };
-const navInk = subject => NAV_INK[subject.type] || subject.accent;
+const library = NAV.find(n => n.kind === 'library');
+const idxOf = id => SUBJECTS.findIndex(s => s.id === id);
+const isPage = id => !homeMode && S().id === id;
 
-// 상단 메뉴 항목·마크업 — 정적 셸(index.html)도 tools/shell.mjs가 이 함수 출력으로 만든다
-function mainNavItems() {
-  const idxOf = id => SUBJECTS.findIndex(s => s.id === id);
-  // 상단 메뉴·드로어 순서 = state.js NAV (홈 섹션과 같은 원천). 자료실은 메뉴에선 낱개로 펼친다.
-  return NAV.flatMap(n =>
-    n.kind === 'standards' ? [{type:'hsgroup'}]
-    : n.kind === 'library' ? n.ids.map(id => ({type:'subject', idx:idxOf(id)}))
-    : [{type:'subject', idx:idxOf(n.id)}]);
-}
+// 홈 정적 셸과 실행 중인 화면이 같은 다섯 분류를 쓴다. 펼침은 자료실 한 곳뿐이다.
 function desktopTabsHtml() {
-  const isHS = !homeMode && HS_SUBTAB_ORDER.includes(curIdx);
-  const desktopItems = mainNavItems().map(item => {    
-    if (item.type === 'subject') {      
-      const s = SUBJECTS[item.idx];      
-      const active = !homeMode && item.idx === curIdx;      
-      const styleStr = active ? `color:${navInk(s)};border-bottom-color:currentColor` : '';
-      if (s.type === 'evalplan' || s.type === 'overview' || s.type === 'aitools') {
-        return `<button class="tab${active?' active':''}" data-text="${esc(s.name)} ▾" data-onclick="app:subject" data-args="[${item.idx}]"
-          style="${styleStr}" aria-current="${active ? 'page' : 'false'}">
-          <span class="tab-inner">${esc(s.name)}<span style="font-size:10px;line-height:1">▾</span></span></button>`;
-      }
-      return `<button class="tab${active?' active':''}" data-text="${esc(s.name)}" data-onclick="app:subject" data-args="[${item.idx}]"
-        style="${styleStr}" aria-current="${active ? 'page' : 'false'}">
-        ${s.name}</button>`;
+  const tabs = NAV.map(n => {
+    if (n.kind === 'library') {
+      const current = n.ids.some(isPage);
+      const links = n.ids.map(id => `<a href="#${id}" data-onclick="app:libraryItem" data-args="[${idxOf(id)}]"${isPage(id) ? ' aria-current="page"' : ''}>${esc(SUBJECTS[idxOf(id)].name)}<small aria-hidden="true">${esc(HOME_CARD_META[id].desc)}</small></a>`).join('');
+      return `<span class="nav-library" data-onkeydown="app:libraryKey">
+        <button type="button" class="tab${current ? ' active' : ''}" id="libraryToggle" aria-current="${current}" aria-expanded="false" aria-controls="libraryLinks" data-onclick="app:libraryToggle">${esc(n.label)}</button>
+        <span id="libraryLinks" class="library-links" role="group" aria-labelledby="libraryToggle" hidden>${links}</span>
+      </span>`;
     }
-    const active = isHS;
-    const accent = active ? SUBJECTS[curIdx].accent : '';
-    return `<button class="tab${active?' active':''}" data-text="성취기준 ▾" data-onclick="app:hsGroup"
-      style="${active?`color:${accent};border-bottom-color:${accent}`:''}" aria-current="${active ? 'page' : 'false'}">
-      <span class="tab-inner">성취기준<span style="font-size:10px;line-height:1">▾</span></span></button>`;
-  }).join('');  
-  const suggestBtn = `<button class="tab tab-suggest" data-onclick="app:suggest" aria-label="건의사항 남기기"><span class="tab-inner">${kubaiIcon('message-circle')}건의사항</span></button>`;
-  return desktopItems + suggestBtn;
+    const standards = n.kind === 'standards';
+    const current = standards ? !homeMode && HS_SUBTAB_ORDER.includes(curIdx) : isPage(n.id);
+    const name = standards ? n.label : SUBJECTS[idxOf(n.id)].name;
+    const action = standards ? 'data-onclick="app:hsGroup"' : `data-onclick="app:subject" data-args="[${idxOf(n.id)}]"`;
+    const ink = current && standards ? ` style="color:${S().accent}"` : '';
+    return `<button type="button" class="tab${current ? ' active' : ''}" data-section="${standards ? 'standards' : n.id}" ${action}${ink} aria-current="${current ? 'page' : 'false'}">${esc(name)}</button>`;
+  }).join('');
+  return tabs + `<button type="button" class="tab tab-suggest" data-onclick="app:suggest" aria-label="건의사항 남기기">${kubaiIcon('message-circle')}건의사항</button>`;
+}
+
+function setLibraryOpen(open) {
+  const links = document.getElementById('libraryLinks');
+  if (!links || links.hidden === !open) return false;
+  links.hidden = !open;
+  document.getElementById('libraryToggle').setAttribute('aria-expanded', String(open));
+  return true;
+}
+
+function libraryKey(el, e) {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  const links = [...el.querySelectorAll('a')];
+  const i = links.indexOf(e.target);
+  let target;
+  if (e.key === 'ArrowDown') target = (i + 1) % links.length;
+  else if (e.key === 'ArrowUp') target = i <= 0 ? links.length - 1 : i - 1;
+  else if (i >= 0 && e.key === 'Home') target = 0;
+  else if (i >= 0 && e.key === 'End') target = links.length - 1;
+  else return;
+  e.preventDefault();
+  setLibraryOpen(true);
+  links[target].focus();
 }
 
 // '/' 단축키: 어느 화면에서든 검색창으로(입력 중·한글 조합 중·창이 열려 있을 땐 무시). 검색창이 없는 도구 화면이면 홈으로.
@@ -171,9 +171,17 @@ document.addEventListener('keydown', e => {
   inp.focus(); inp.select();
 });
 
-// --- Tabs ---
-function renderTabs() {  
-  const idxOf = id => SUBJECTS.findIndex(s => s.id === id);  
+// 홈과 탭의 title에는 긴 이름을, 공간이 한정된 탭 안에는 짧은 이름을 쓴다.
+function compactTab({ label, short }, key, active, action) {
+  const status = action === 'epSubtab' ? planStatusDot(key) : '';
+  return `<button type="button" class="subtab${active ? ' active' : ''}" role="tab" aria-selected="${active}" tabindex="${active ? 0 : -1}"${short ? ` title="${esc(label)}"` : ''}
+    data-onclick="app:${action}" data-onkeydown="app:subtabKey" data-args="${esc(JSON.stringify([key]))}"><span class="subtab-label">${esc(short || label)}${status}</span></button>`;
+}
+
+function renderTabs() {
+  const from = document.activeElement;
+  const topFocused = from?.matches?.('#tabs .tab');
+  const subFocused = from?.matches?.('#subtabBar[data-section] button.subtab, #libraryLinks a');
   const isHS = !homeMode && HS_SUBTAB_ORDER.includes(curIdx);  
   document.getElementById('tabs').innerHTML = desktopTabsHtml();
 
@@ -184,15 +192,14 @@ function renderTabs() {
       `<button type="button" class="nav-drawer-item" data-onclick="app:${action}" data-args="${esc(JSON.stringify([param]))}"${current ? ' aria-current="page"' : ''}>${esc(label)}</button>`;
     const group = (title, content) =>
       `<div class="nav-drawer-set" role="group" aria-label="${esc(title)}"><div class="nav-drawer-title">${esc(title)}</div>${content}</div>`;
-    const isPage = id => !homeMode && S().id === id;
     mobileMenu.innerHTML = NAV.map(n => {
       if (n.kind === 'standards') return item(n.label, 'hsGroupNav', null, isHS);
       if (n.kind === 'library') return group(n.label, n.ids.map(id =>
         item(SUBJECTS[idxOf(id)].name, 'subjectNav', idxOf(id), isPage(id))).join(''));
       const title = SUBJECTS[idxOf(n.id)].name;
-      if (n.id === 'evalplan') return group(title, EP_GROUPS.flatMap(g => g.tabs).map(t =>
-        item(t.label, 'epSubtabNav', t.key, isPage(n.id) && evalPlanSubtab === t.key)).join(''));
-      if (n.id === 'aitools') return group(title, AI_TABS.map(t =>
+      if (n.id === 'evalplan') return group(title, PLAN_FLOW.map(key =>
+        item(PLAN_TOOLS[key].short || PLAN_TOOLS[key].label, 'epSubtabNav', key, isPage(n.id) && evalPlanSubtab === key)).join(''));
+      if (n.id === 'aitools') return group(title, AI_TOOLS.map(t =>
         item(t.label, 'aiNav', t.key, isPage(n.id) && aiSubtab === t.key)).join(''));
       return item(title, 'subjectNav', idxOf(n.id), isPage(n.id));
     }).join('') + `<div class="nav-drawer-utils"><button type="button" class="nav-drawer-item" data-onclick="app:suggest">${kubaiIcon('message-circle')}건의사항</button>
@@ -200,57 +207,47 @@ function renderTabs() {
     if (themeFocused) mobileMenu.querySelector('.nav-theme').focus({ preventScroll:true });
   }
 
-  const subtabBar = document.getElementById('subtabBar');  
-  const isOverview = !homeMode && S().type === 'overview';  
-  const isEvalPlan = !homeMode && S().type === 'evalplan';
-  const isAiTools = !homeMode && S().type === 'aitools';
-  if (isOverview) {    
-    const ovAccent = S().accent;    
-    document.getElementById('subtabBarInner').innerHTML = OV_SUBTABS.map(({ key, label }) => {
-      const active = overviewSubtab === key;      
-      return `<button class="subtab${active ? ' active' : ''}" role="tab" aria-selected="${active}" data-text="${label}" data-onclick="app:ovSubtabSel" data-onkeydown="app:subtabKey" data-args="${esc(JSON.stringify([key]))}"
-        style="${active ? `color:${ovAccent};border-bottom-color:${ovAccent}` : ''}">
-        ${label}</button>`;
-    }).join('')
+  const subtabBar = document.getElementById('subtabBar');
+  const inner = document.getElementById('subtabBarInner');
+  const section = homeMode || isHS ? '' : library.ids.some(isPage) ? 'library' : S().id;
+  if (section) {
+    subtabBar.setAttribute('data-section', section);
+    inner.setAttribute('aria-label', section === 'library' ? library.label : S().name);
+  } else {
+    subtabBar.removeAttribute('data-section');
+    inner.removeAttribute('aria-label');
+  }
+  if (section === 'overview') {
+    inner.innerHTML = OV_SUBTABS.map(t => compactTab(t, t.key, overviewSubtab === t.key, 'ovSubtabSel')).join('')
     // 새 창으로 여는 외부 링크 — 탭(role=tab)이 아니라 실제 <a>로 두어 시맨틱 오용을 피한다.
     + `<a class="subtab subtab-ext" href="std-map/" target="_blank" rel="noopener" aria-label="성취기준 은하 (새 창에서 열림)" title="성취기준이 어떻게 연결되는지 그래프로 봅니다 (새 창)">
         <svg class="subtab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.3"/><circle cx="18" cy="8.5" r="2.3"/><circle cx="9" cy="18" r="2.3"/><path d="M8.1 6.6l7.8 1.5M7.6 8.1l1.6 8"/></svg>성취기준 은하<span class="subtab-ext-arrow" aria-hidden="true">↗</span></a>`;
-    subtabBar.classList.add('visible');
-  } else if (isHS) {    
-    document.getElementById('subtabBarInner').innerHTML = HS_SUBTAB_ORDER.map((idx, i) => {      
+  } else if (isHS) {
+    inner.innerHTML = HS_SUBTAB_ORDER.map((idx, i) => {
       const s = SUBJECTS[idx];      
       const active = curIdx === idx;      
       return `<button class="subtab${active?' active':''}" role="tab" aria-selected="${active}" data-text="${esc(HS_SUBTAB_LABELS[i])}" data-onclick="app:subject" data-onkeydown="app:subtabKey" data-args="[${idx}]"
         style="${active?`color:${s.accent};border-bottom-color:${s.accent}`:''}">
         ${HS_SUBTAB_LABELS[i]}</button>`;
     }).join('');    
-    subtabBar.classList.add('visible');  
-  } else if (isEvalPlan) {
-    const epAccent = navInk(S());
-    // 그룹 라벨은 탭이 아니다(role=presentation) — 좌우 화살표 이동은 .subtab만 훑으므로 그룹이 있어도 끊기지 않는다
-    document.getElementById('subtabBarInner').innerHTML = EP_GROUPS.map((g, gi) =>
-      `<span class="subtab-group${gi ? ' sep' : ''}" role="presentation">${g.label}</span>` + g.tabs.map(({ key, label }) => {
-        const active = evalPlanSubtab === key;
-        return `<button class="subtab${active?' active':''}" role="tab" aria-selected="${active}" data-text="${label}" data-onclick="app:epSubtab" data-onkeydown="app:subtabKey" data-args="${esc(JSON.stringify([key]))}"
-        style="${active ? `color:${epAccent};border-bottom-color:${epAccent}` : ''}">
-        <span class="subtab-label">${label}${planStatusDot(key)}</span></button>`;
-      }).join('')).join('');
-    subtabBar.classList.add('visible');
-  } else if (isAiTools) {
-    const aiAccent = navInk(S());
-    document.getElementById('subtabBarInner').innerHTML = AI_TABS.map(({ key, label }) => {
-      const active = aiSubtab === key;
-      return `<button class="subtab${active?' active':''}" role="tab" aria-selected="${active}" data-text="${label}" data-onclick="app:aiSubtab" data-onkeydown="app:subtabKey" data-args="${esc(JSON.stringify([key]))}"
-        style="${active ? `color:${aiAccent};border-bottom-color:${aiAccent}` : ''}">${label}</button>`;
+  } else if (section === 'evalplan') {
+    inner.innerHTML = PLAN_FLOW.map(key => compactTab(PLAN_TOOLS[key], key, evalPlanSubtab === key, 'epSubtab')).join('');
+  } else if (section === 'aitools') {
+    inner.innerHTML = AI_TOOLS.map(t => compactTab(t, t.key, aiSubtab === t.key, 'aiSubtab')).join('');
+  } else if (section === 'library') {
+    inner.innerHTML = library.ids.map(id => {
+      const idx = idxOf(id);
+      return compactTab({ label: SUBJECTS[idx].name }, idx, isPage(id), 'subject');
     }).join('');
-    subtabBar.classList.add('visible');
   } else {
-    subtabBar.classList.remove('visible');
-    document.getElementById('subtabBarInner').innerHTML = '';
+    inner.innerHTML = '';
   }
-  // 모바일 가로 스크롤에서 활성 서브탭이 화면 밖일 수 있음(해시 직링크 진입 등) — 중앙으로
-  const actSub = subtabBar.querySelector ? subtabBar.querySelector('.subtab.active') : null;
-  if (actSub && actSub.scrollIntoView) actSub.scrollIntoView({ inline: 'center', block: 'nearest' });
+  subtabBar.classList.toggle('visible', !!inner.innerHTML);
+  // 과목 탭만 가로로 스크롤한다. 나머지 메뉴는 본문을 보던 위치를 유지한다.
+  const actSub = subtabBar.querySelector?.('.subtab.active');
+  if (isHS) actSub?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+  if (subFocused) actSub?.focus({ preventScroll: true });
+  if (topFocused) document.querySelector('#tabs .tab.active')?.focus({ preventScroll: true });
   updateSubtabArrows();
 }
 
@@ -364,8 +361,8 @@ function hashDecode(hash) {
   curIdx = idx;
   // 시뮬레이터는 교육과정(overview)의 하위 탭으로 렌더된다 → orphan '#simulator' 딥링크를 정규화(북마크·새로고침 견고성)
   if (base === 'simulator') { const ov = SUBJECTS.findIndex(s => s.id === 'overview'); if (ov >= 0) { curIdx = ov; overviewSubtab = 'simulator'; } }
-  if (base === 'overview' && sub) overviewSubtab = sub;
-  if (base === 'evalplan' && sub) setEvalPlanSubtab(EP_GROUPS.some(g => g.tabs.some(t => t.key === sub)) ? sub : 'lesson');
+  if (base === 'overview' && sub) overviewSubtab = OV_SUBTABS.some(t => t.key === sub) ? sub : 'map';
+  if (base === 'evalplan' && sub) setEvalPlanSubtab(PLAN_FLOW.includes(sub) ? sub : 'lesson');
 }
 
 // 옛 해시로 들어온 경우 주소를 새 해시로 바꿔 둔다(히스토리를 쌓지 않음)
@@ -753,7 +750,7 @@ function render() {
   // 브라우저 탭·방문 기록·즐겨찾기에서 화면을 구분할 수 있게 지금 화면 이름을 제목 앞에 붙인다
   const pageName = homeMode ? '' : S().type === 'overview' ? OV_SUBTABS.find(t => t.key === overviewSubtab)?.label
     : S().type === 'evalplan' ? PLAN_TOOLS[evalPlanSubtab]?.label
-    : S().type === 'aitools' ? AI_TABS.find(t => t.key === aiSubtab)?.label : S().name;
+    : S().type === 'aitools' ? AI_TOOLS.find(t => t.key === aiSubtab)?.label : S().name;
   document.title = (homeMode ? '' : (pageName || S().name) + ' | ') + SITE_TITLE;
   // 도구는 마지막으로 연 화면만 기록한다. 검색어·입력값은 이 키에 넣지 않는다.
   if (!homeMode && NON_SUBJECT_TYPES.includes(S().type)) {
@@ -874,8 +871,7 @@ async function doCopy(btn) {
 
 function overviewSelectSubtab(key) {
   overviewSubtab = key;
-  const OV_LABELS = { map:'교육과정 한눈에 보기', simulator:'고교학점제 시뮬레이터', compare:'중·고 정보 교육과정 비교', guide:'고등학교 선택과목 가이드', dsai:'데이터 과학 vs 인공지능 기초' };
-  announce(OV_LABELS[key] || key);
+  announce(OV_SUBTABS.find(t => t.key === key)?.label || key);
   pushHash();
   renderTabs();
   renderWithFade();
@@ -1004,6 +1000,15 @@ registerActions('click', {
   'app:homeNav': () => { closeMobileNav(); goHome(); },
   'app:aiNav': (el, e, key) => { closeMobileNav(); goAi(key); },
   'app:subjectNav':     function(el, e, idx) { selectSubject(idx); closeMobileNav(); },
+  'app:libraryToggle': () => setLibraryOpen(document.getElementById('libraryLinks').hidden),
+  'app:libraryItem': (el, e, idx) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    if (isPage(SUBJECTS[idx].id)) {
+      setLibraryOpen(false);
+      document.getElementById('libraryToggle').focus();
+    } else selectSubject(idx);
+  },
   'app:hsGroup':        function() { selectHSGroup(); },
   'app:hsGroupNav':     function() { selectHSGroup(); closeMobileNav(); },
   'app:suggest':        function() { openSuggest(); },
@@ -1034,13 +1039,18 @@ registerActions('click', {
   'app:downloadTxt':    downloadTxt,
 });
 registerActions('keydown', {
-  // role="tablist" 키보드 규약: 좌우 화살표로 서브탭 이동 (data-args는 무시)
-  'app:subtabKey':  function(el, e) {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  'app:libraryKey': libraryKey,
+  // 은하는 새 창 링크다. 화살표로 옮기면 페이지 안의 탭만 순환한다.
+  'app:subtabKey': function(el, e) {
+    const compact = el.closest('#subtabBar[data-section]');
+    if (compact && (e.altKey || e.ctrlKey || e.metaKey)) return;
+    const edge = compact && (e.key === 'Home' || e.key === 'End');
+    if (!edge && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    const tabs = Array.from(el.parentElement.querySelectorAll('.subtab'));
+    const tabs = Array.from(el.parentElement.querySelectorAll('button.subtab'));
     const i = tabs.indexOf(el);
-    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+    const next = edge ? tabs[e.key === 'Home' ? 0 : tabs.length - 1]
+      : tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
     if (!next) return;
     next.click(); // 클릭이 renderTabs를 다시 돌려 DOM이 교체됨 → 새 활성 탭에 포커스 복원
     const fresh = document.querySelector('#subtabBarInner .subtab.active');
@@ -1075,7 +1085,15 @@ function bindStaticHandlers() {
     if (e.target === e.currentTarget && e.clientX < e.currentTarget.getBoundingClientRect().left) closeMobileNav();
   });
   on('navDrawer', 'cancel', e => { e.preventDefault(); closeMobileNav(); });
-  window.matchMedia?.('(min-width: 1220px)')?.addEventListener?.('change', e => { if (e.matches) closeMobileNav(); });
+  const dismissLibrary = e => {
+    if (!e.target.closest?.('.nav-library')) setLibraryOpen(false);
+  };
+  document.addEventListener('pointerdown', dismissLibrary);
+  document.addEventListener('focusin', dismissLibrary);
+  window.matchMedia?.('(min-width: 820px)')?.addEventListener?.('change', e => {
+    if (e.matches) closeMobileNav();
+    else setLibraryOpen(false);
+  });
   on('navDrawerClose', 'click', () => closeMobileNav());
   on('backupExportBtn', 'click', () => backupExport());
   on('backupImportBtn', 'click', () => { const f = document.getElementById('backupImportFile'); if (f) f.click(); });

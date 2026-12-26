@@ -26,7 +26,7 @@ export function locate(html) {
   const tOpen = html.match(/<div class="tabs" id="tabs"[^>]*>/);
   if (!tOpen) throw Error('index.html에 #tabs가 없다');
   const tStart = tOpen.index + tOpen[0].length;
-  const tEnd = html.indexOf('</div>', tStart); // 정적 탭은 버튼만 담는다(중첩 div 없음)
+  const tEnd = html.indexOf('</div>', tStart); // 정적 탭과 자료실 목록은 중첩 div를 쓰지 않는다
   const main = html.indexOf('<div class="main" id="main"');
   const hStart = html.indexOf('<div class="home-nav">', main);
   if (main < 0 || hStart < 0) throw Error('index.html에 정적 .home-nav가 없다');

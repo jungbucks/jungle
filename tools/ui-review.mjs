@@ -44,11 +44,15 @@ if (mode === 'serve') {
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
       await page.goto(base, { waitUntil:'domcontentloaded' });
-      // 정적 셸이 아닌 초기화 완료된 실제 메뉴를 사용한다.
-      const textbookMenu = page.locator('#tabs [data-onclick="app:subject"]').filter({hasText:'교과서'});
-      await textbookMenu.waitFor({state:'attached'});
-      // 모바일에서는 같은 내비게이션의 데스크톱 버튼이 숨겨져 있다.
-      await textbookMenu.evaluate(el => el.click());
+      // 드로어 항목이 채워지면 초기화가 끝난다. 실제로 보이는 메뉴로 교과서에 들어간다.
+      await page.locator('#mobileNavMenu .nav-drawer-item').first().waitFor({state:'attached'});
+      if (device === 'mobile') {
+        await page.locator('#hamburger').click();
+        await page.locator('#navDrawer').getByRole('button',{name:'교과서',exact:true}).click();
+      } else {
+        await page.locator('#libraryToggle').click();
+        await page.locator('#libraryLinks a[href="#textbook"]').click();
+      }
       await page.locator('#tbkSearch').waitFor();
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({path:join(output,mode,`${device}.png`),fullPage:true,animations:'disabled'});

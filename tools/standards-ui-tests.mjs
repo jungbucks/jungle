@@ -178,8 +178,9 @@ try {
   for(const id of ['textbook','fav','swrec','appstore']){
    await page.goto(base+'/#'+id);
    await page.locator('#main .ov-eyebrow').first().waitFor();
-   assert.equal(await page.locator('#subtabBar').isVisible(),false);
-   const gap=await page.evaluate(()=>document.querySelector('#main .ov-eyebrow').getBoundingClientRect().top-document.querySelector('.header').getBoundingClientRect().bottom);
+   assert.equal(await page.locator('#subtabBar[data-section="library"] button.subtab').count(),4);
+   assert.equal(await page.locator('#libraryLinks a[aria-current="page"]').getAttribute('href'),'#'+id);
+   const gap=await page.evaluate(()=>document.querySelector('#main .ov-eyebrow').getBoundingClientRect().top-document.querySelector('#subtabBar').getBoundingClientRect().bottom);
    assert.equal(Math.round(gap),width<=760?16:20,id+' 상단 여백');
   }
   assert.deepEqual(errors,[]);console.log(width+'px: 검색 범위·영역 도구·관련 자료·담기·코드/원문/영역 복사·키보드·넘침 PASS');await context.close();

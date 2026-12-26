@@ -102,12 +102,84 @@ async function bounds(p, reason) {
   });
   assert.deepEqual(result,{overflow:false,unlabeled:[],offscreen:[]},reason+' '+JSON.stringify(result));
 }
+// 과목 바를 제외한 하위 메뉴는 양옆에 도구를 숨기지 않는다.
+async function subnav(p, route, width) {
+  const section = route.split(':')[0];
+  const count = ({overview:6,evalplan:7,ai:2})[section] || 4;
+  const layout = await p.locator('#subtabBarInner').evaluate(el => {
+    const tabs = [...el.children];
+    return {
+      rows:[...new Set(tabs.map(t => t.offsetTop))].map(y => tabs.filter(t => t.offsetTop===y).length),
+      fits:el.scrollWidth <= el.clientWidth+1 && tabs.every(t => t.scrollWidth <= t.clientWidth+1 && t.offsetHeight >= 44),
+      selected:el.querySelectorAll('button[aria-selected="true"][tabindex="0"]').length,
+      dots:el.querySelectorAll('.tab-status').length,
+    };
+  });
+  const rows = width<820 && count>4 ? [count-3,3] : [count];
+  assert.deepEqual(layout,{rows,fits:true,selected:1,dots:section==='evalplan'?2:0},route+' 하위 메뉴 '+width);
+}
+
+async function libraryMenu(p, $, width) {
+  const toggle = $('#libraryToggle'), list = $('#libraryLinks'), links = list.locator('a');
+  assert.deepEqual(await $('#tabs .tab:not(.tab-suggest)').allTextContents(),['교육과정','성취기준','수업·평가','AI 도구','자료실']);
+  assert.equal(await $('#tabs [aria-expanded]').count(),1);
+  assert.ok(await list.isHidden());
+  assert.equal(await toggle.getAttribute('aria-current'),'true');
+  assert.equal(await $('#subtabBarInner').getAttribute('aria-label'),'자료실');
+  await toggle.press('ArrowUp');
+  assert.ok(await focus(links.last()));
+  assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+  await contrast(p,'자료실 목록 '+width);
+  await p.keyboard.press('ArrowDown');
+  assert.ok(await focus(links.first()));
+  await p.keyboard.press('Escape');
+  assert.ok(await focus(toggle));
+  assert.ok(await list.isHidden());
+  await toggle.click();
+  await links.last().press('Tab');
+  assert.ok(await focus($('.tab-suggest')));
+  assert.ok(await list.isHidden());
+  await toggle.click();
+  await p.mouse.click(5,5);
+  assert.ok(await list.isHidden());
+  await toggle.press('ArrowDown');
+  await p.keyboard.press('Enter');
+  const active = $('#subtabBarInner .subtab.active');
+  assert.equal(new URL(p.url()).hash,'#textbook');
+  assert.ok(await focus(active));
+  for (const [key, hash] of [['ArrowRight','fav'],['End','appstore'],['ArrowLeft','swrec']]) {
+    await p.keyboard.press(key);
+    assert.equal(new URL(p.url()).hash,'#'+hash);
+    assert.ok(await focus(active));
+  }
+  await p.goBack();
+  await $('#libraryLinks a[aria-current="page"][href="#appstore"]').waitFor({state:'attached'});
+  await p.goForward();
+  await p.reload();
+  await $('#libraryLinks a[aria-current="page"][href="#swrec"]').waitFor({state:'attached'});
+  assert.equal(await text(active),'추천 SW');
+  await $('#tabs [data-section="overview"]').click();
+  assert.equal(await toggle.getAttribute('aria-current'),'false');
+  await p.goto(origin+'/#overview:unknown');
+  await settle(p);
+  assert.equal(await text(active),'한눈에 보기');
+  await active.press('End');
+  await p.keyboard.press('ArrowRight');
+  assert.equal(new URL(p.url()).hash,'#overview:map');
+  assert.equal(p.context().pages().length,1,'화살표 이동으로 새 창이 열렸다');
+  await toggle.click();
+  await p.setViewportSize({width:819,height:768});
+  await p.waitForFunction(() => document.getElementById('libraryToggle').getAttribute('aria-expanded')==='false');
+  await p.setViewportSize({width,height:768});
+}
+
 async function routesAndMenu(width) {
   const {p,$,go,btn,requests} = await fresh(width,width===768||width===320||width===1280);
   const titles = new Set();
   for (const route of routes) {
     if (route!=='home') await go(route);
     await bounds(p,route+' '+width);
+    if (route!=='home') await subnav(p,route,width);
     if ([390,1366,320,768,1280].includes(width)) await contrast(p,route+' '+width);
     assert.ok(await $('#main').evaluate(e => e.innerText.length > 18),route);
     titles.add(await p.title());
@@ -119,7 +191,7 @@ async function routesAndMenu(width) {
   await p.keyboard.press('Enter');
   assert.ok(await focus($('#main')));
   assert.equal(p.url(),before,'건너뛰기가 라우트를 변경함');
-  if (width < 1220) {
+  if (width < 820) {
     const menu = $('#hamburger');
     await menu.focus();
     await p.keyboard.press('Enter');
@@ -141,12 +213,17 @@ async function routesAndMenu(width) {
     await $('#aiideaTopic').waitFor();
     assert.equal(await menu.getAttribute('aria-expanded'),'false');
     await menu.click();
-    await p.setViewportSize({width:1366,height:768});
+    await $('#navDrawer').getByRole('button',{name:'교과서',exact:true}).click();
+    await $('#tbkSearch').waitFor();
+    assert.ok(await $('#navDrawer').isHidden());
+    await menu.click();
+    await p.setViewportSize({width:820,height:768});
     await $('#navDrawer').waitFor({state:'hidden'});
     assert.equal(await menu.getAttribute('aria-expanded'),'false');
   } else {
     assert.ok(await $('#tabs').evaluate(el => el.scrollWidth <= el.clientWidth+1));
     assert.ok(await $('#hamburger').isHidden());
+    await libraryMenu(p,$,width);
   }
   await go('home');
   assert.equal(await $('.home-quick button').count(),4);
@@ -214,15 +291,24 @@ async function curriculum(width) {
   const {p,$,go,btn} = await fresh(width,width===320);
   await go('overview:map');
   const original = p.url();
+  const assertJump = async (target, pinned) => {
+    const bar = await $(pinned).boundingBox(), rect = await target.boundingBox();
+    assert.ok(await focus(target));
+    assert.ok(rect.y >= bar.y + bar.height + 12 && rect.y + rect.height < p.viewportSize().height,
+      '목차로 이동한 제목과 상단 메뉴 사이 여백 '+width+'px, 제목 '+rect.y+', 메뉴 아래 '+(bar.y+bar.height));
+  };
   const jumps = btn('ov:jumpSection');
   for (let i=0;i<3;i++) {
     const jump = jumps.nth(i);
     await jump.click();
     const target = $('#'+await jump.getAttribute('aria-controls'));
-    assert.ok(await focus(target));
-    assert.ok((await target.boundingBox()).y>=90);
+    await assertJump(target, width<820 ? '.header' : '#subtabBar');
     assert.equal(p.url(),original);
   }
+  await go('overview:compare');
+  const domain = btn('ov:jumpDomain').nth(2);
+  await domain.click();
+  await assertJump($('#'+await domain.getAttribute('aria-controls')),'.cmp-domain-nav');
   await go('overview:guide');
   const a = $('#guideFirst'), b = $('#guideSecond');
   const expected = await p.evaluate(() => Object.fromEntries(window.SUBJECTS
@@ -340,6 +426,8 @@ async function plans(width) {
     assert.ok(await focus(row));
     const rect = await row.boundingBox(), bar = await $(input).locator('..').boundingBox();
     assert.ok(rect.y >= bar.y + bar.height - 1 && rect.y < 240,'고정 메뉴에 이동한 행이 가려짐');
+    const pinned = await $(width < 820 ? '.header' : '#subtabBar').boundingBox();
+    assert.ok(Math.abs(bar.y - (pinned.y + pinned.height)) <= 1,'고정된 메뉴와 행 이동 사이 간격');
   };
   const cancel = async () => {
     await $('.ui-confirm').waitFor();
@@ -538,7 +626,7 @@ async function prompts(width) {
 
 try {
   browser = await pw.chromium.launch({channel:process.env.JUNGLE_BROWSER||'msedge',headless:true});
-  for (const w of [390,1280,320,768,1024,1220,1366]) await routesAndMenu(w);
+  for (const w of [390,1280,320,768,819,820,1024,1220,1366]) await routesAndMenu(w);
   for (const w of [390,1280,320,768]) {
     await curriculum(w);
     await plans(w);

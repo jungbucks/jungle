@@ -25,7 +25,7 @@ function node() {
   return { innerHTML: '', textContent: '', disabled: false, style: {},
     classList: { add() {}, remove() {}, toggle() {} },
     querySelector() { return null; }, querySelectorAll() { return []; },
-    addEventListener() {}, removeEventListener() {}, focus() {}, scrollIntoView() {}, setAttribute() {} };
+    addEventListener() {}, removeEventListener() {}, focus() {}, scrollIntoView() {}, setAttribute() {}, removeAttribute() {} };
 }
 const originalGet = document.getElementById;
 const nodes = new Map();

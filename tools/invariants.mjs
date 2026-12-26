@@ -104,6 +104,19 @@ export const RULES = [
     가짜: {html:'<button data-onclick="tb:switch">교과서</button>',meta:{tool:'textbook'}},
   },
   {
+    id: 'compare-jump-targets',
+    왜: '중·고 비교의 영역을 누르면 고정 메뉴 아래로 그 영역 제목이 드러나고 초점이 옮겨야 한다. 실제 간격은 site-ui-tests에서 잰다.',
+    대상: 'reading',
+    검사: ({html,meta}) => {
+      if (meta.tool !== 'compare') return null;
+      const jumps = [...html.matchAll(/<button\b[^>]*data-onclick="ov:jumpDomain"[^>]*>/g)].map(m=>attribute(m[0],'aria-controls'));
+      const targets = [...html.matchAll(/<h3\b[^>]*>/g)].map(m=>m[0]).filter(h => attribute(h,'class').split(/\s+/).includes('cmp-domain-title') && attribute(h,'tabindex')==='-1');
+      return jumps.length && new Set(jumps).size===jumps.length && jumps.every(id=>id && targets.some(h=>attribute(h,'id')===id))
+        ? null : '영역별 이동 버튼에 연결된 제목이나 초점 대상 누락';
+    },
+    가짜: {html:'<button data-onclick="ov:jumpDomain" aria-controls="cmp-domain-0">데이터</button><h3 id="cmp-domain-0">데이터</h3>',meta:{tool:'compare'}},
+  },
+  {
     id: 'prompt-first',
     왜: '요청문 작성과 복사에는 키가 필요 없다. 입력과 직접 전송이 섞이거나 키 입력이 첫 화면을 막으면 안 된다.',
     대상: 'aiTool',
@@ -249,6 +262,24 @@ export const RULES = [
     대상: 'securityRender',
     검사: s => /<b\s+data-audit-injection\b/i.test(s.html) ? '복원 데이터가 HTML 요소로 출력됨' : null,
     가짜: { html: '<b data-audit-injection>조작된 데이터</b>', meta: {} },
+  },
+  {
+    id: 'navigation-library',
+    왜: '자료실 4종을 상단에 따로 늘어놓으면 태블릿에서 주 메뉴가 밀린다. 처음 열 때는 다섯 분류만 보이고 자료실에서 네 주소가 모두 열려야 한다.',
+    대상: 'homeShell',
+    검사: s => {
+      const tabs = s.meta.rendered?.tabs || '';
+      const buttons = [...tabs.matchAll(/<button\b([^>]*)>/g)].map(m => m[1]);
+      const main = buttons.filter(b => attribute(b, 'data-onclick') !== 'app:suggest');
+      if (main.length !== 5) return '상단 메뉴가 다섯 분류가 아니다';
+      const [toggle, extra] = main.filter(b => attribute(b, 'aria-expanded') !== '');
+      if (!toggle || extra || attribute(toggle, 'aria-expanded') !== 'false'
+          || attribute(toggle, 'aria-controls') !== 'libraryLinks') return '자료실 펼침 버튼 누락 또는 중복';
+      const links = tabs.match(/<span\b[^>]*id="libraryLinks"[^>]*\bhidden[^>]*>([\s\S]*?)<\/span>/)?.[1] || '';
+      const destinations = [...links.matchAll(/<a\b[^>]*href="#([^"]+)"/g)].map(m => m[1]);
+      return destinations.join(',') === 'textbook,fav,swrec,appstore' ? null : '자료실 경로나 순서가 다르다';
+    },
+    가짜: { html:'', meta:{ rendered:{ tabs:'<button>교과서</button><button>수업 사이트</button>'.repeat(4) } } },
   },
   {
     id: 'static-shell-matches-render',

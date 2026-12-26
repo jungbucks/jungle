@@ -9,7 +9,7 @@ export const NON_SUBJECT_TYPES = ['overview','simulator','evalplan','fav','textb
 
 // 메뉴 구조의 단일 원천 (2026-10): 상단 메뉴·모바일 드로어·홈 섹션이 모두 이 순서와 묶음을 쓴다.
 // 화면 이름은 SUBJECTS(data.js)의 name이 원천 — 여기엔 순서·묶음과 묶음 이름만 둔다.
-//   kind 'subject' = 메뉴 1개(=SUBJECTS id), 'standards' = 성취기준 7과목 묶음, 'library' = 자료실(메뉴에선 낱개로 펼침)
+//   kind 'subject' = 메뉴 1개(=SUBJECTS id), 'standards' = 성취기준 7과목 묶음, 'library' = 자료실 펼침 목록
 export const NAV = [
   { kind: 'subject', id: 'overview' },
   { kind: 'standards', label: '성취기준' },
@@ -17,26 +17,26 @@ export const NAV = [
   { kind: 'subject', id: 'aitools' },
   { kind: 'library', label: '자료실', ids: ['textbook', 'fav', 'swrec', 'appstore'] },
 ];
-// 교육과정 메뉴·홈·브라우저 제목에 같은 이름을 쓴다.
+// label은 홈·브라우저 제목에, short는 폭이 제한된 메뉴에서만 쓴다.
 export const OV_SUBTABS = [
-  { key: 'map',       label: '교육과정 한눈에 보기', desc: '이수 체계와 영역' },
-  { key: 'simulator', label: '고교학점제 시뮬레이터', desc: '학기별 과목 배치' },
-  { key: 'compare',   label: '중·고 정보 교육과정 비교', desc: '영역별 차이' },
-  { key: 'guide',     label: '고등학교 선택과목 가이드', desc: '영역과 수강 순서' },
-  { key: 'dsai',      label: '데이터 과학 vs 인공지능 기초', desc: '두 과목 비교' },
+  { key: 'map',       label: '교육과정 한눈에 보기', short: '한눈에 보기', desc: '이수 체계와 영역' },
+  { key: 'simulator', label: '고교학점제 시뮬레이터', short: '학점 편성', desc: '학기별 과목 배치' },
+  { key: 'compare',   label: '중·고 정보 교육과정 비교', short: '중·고 비교', desc: '영역별 차이' },
+  { key: 'guide',     label: '고등학교 선택과목 가이드', short: '선택과목', desc: '영역과 수강 순서' },
+  { key: 'dsai',      label: '데이터 과학 vs 인공지능 기초', short: '데이터·AI 비교', desc: '두 과목 비교' },
 ];
 
 // 수업/평가계획·AI 도구 하위 화면(이름·설명 단일 원천) — 서브탭(app.js)과 홈 카드(home.js)가 함께 쓴다
 export const PLAN_TOOLS = {
-  chasi:     { label: '차시 계산기',            desc: '수업 일수와 차시' },
+  chasi:     { label: '차시 계산기', short: '차시 계산', desc: '수업 일수와 차시' },
   lesson:    { label: '수업계획',               desc: '주차별 단원 배치' },
   eval:      { label: '평가계획',               desc: '평가 항목과 비율' },
-  affective: { label: '정의적 영역 평가',        desc: '가치·태도 평가 예시' },
-  rubric:    { label: '수행평가 루브릭 설계',     desc: '채점 기준표' },
-  regexam:   { label: '정기시험 출제 계획',      desc: '문항별 주제와 배점' },
-  grade:     { label: '내신 5등급제 성적 산출기', desc: '총점과 석차' },
+  affective: { label: '정의적 영역 평가', short: '정의적 영역', desc: '가치·태도 평가 예시' },
+  rubric:    { label: '수행평가 루브릭 설계', short: '루브릭', desc: '채점 기준표' },
+  regexam:   { label: '정기시험 출제 계획', short: '정기시험', desc: '문항별 주제와 배점' },
+  grade:     { label: '내신 5등급제 성적 산출기', short: '성적 산출', desc: '총점과 석차' },
 };
-// 홈 카드는 실제 업무 흐름 순서로 펼친다
+// 홈 목록·모바일 서랍·하위 메뉴가 같은 업무 순서를 따른다.
 export const PLAN_FLOW = Object.keys(PLAN_TOOLS);
 export const AI_TOOLS = [
   { key: 'codevar', label: '코드 변형 생성기', desc: '시험·수행평가 문항' },
