@@ -13,7 +13,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const assetsDir = join(root, 'assets');
 
 // kind별 최소 장수 — 렌더가 조용히 죽어 "위반 0건"으로 통과하는 것을 막는다
-export const EXPECTED_MIN = { achvModal: 27, evalPreview: 2, stdCard: 1, homeShell: 1, mapShell: 1, simulator: 2, domainSection: 20, stdPicker: 7, securityRender: 1, invalidRatio: 2, aiTool: 2, library: 3, planForm: 6, reading: 6 };
+export const EXPECTED_MIN = { achvModal: 27, evalPreview: 2, stdCard: 1, standardTabs: 7, homeShell: 1, mapShell: 1, simulator: 2, domainSection: 20, stdPicker: 7, securityRender: 1, invalidRatio: 2, aiTool: 2, library: 3, planForm: 6, reading: 6 };
 
 export function checkCounts(screens) {
   const problems = [];
@@ -178,7 +178,15 @@ export async function renderAll() {
   sim.__simTest.setGrid({});
 
   // 실제 카드 렌더를 사용해 접근성 이름 누락을 방지한다.
-  const { __stdTest } = await import(pathToFileURL(join(assetsDir, 'app.js')).href);
+  const { __stdTest, __navTest } = await import(pathToFileURL(join(assetsDir, 'app.js')).href);
+  const { HS_SUBTAB_ORDER } = await import(pathToFileURL(join(assetsDir, 'state.js')).href);
+  const courses = HS_SUBTAB_ORDER.map(idx => {
+    const {name, level} = globalThis.SUBJECTS[idx];
+    return {idx, name, level};
+  });
+  for (const {idx} of courses) {
+    screens.push({kind:'standardTabs', id:'standardTabs/'+idx, html:__navTest.standardTabsHtml(idx), meta:{courses, active:idx}});
+  }
   for (const subj of globalThis.SUBJECTS) {
     if (['overview','simulator','evalplan'].includes(subj.type)) continue;
     for (const domain of subj.domains || []) {

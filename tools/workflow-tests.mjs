@@ -22,7 +22,7 @@ function fire(type, name, args = [], fields = {}) {
   events[type]({ target: el });
 }
 function node() {
-  return { innerHTML: '', textContent: '', disabled: false, style: {},
+  return { innerHTML: '', textContent: '', disabled: false, style: { setProperty() {} },
     classList: { add() {}, remove() {}, toggle() {} },
     querySelector() { return null; }, querySelectorAll() { return []; },
     addEventListener() {}, removeEventListener() {}, focus() {}, scrollIntoView() {}, setAttribute() {}, removeAttribute() {} };

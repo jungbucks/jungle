@@ -264,6 +264,27 @@ export const RULES = [
     가짜: { html: '<b data-audit-injection>조작된 데이터</b>', meta: {} },
   },
   {
+    id: 'standards-tabs',
+    왜: '과목 탭의 선택 유형을 좁은 화면에서 줄여도 전체 이름과 순서, 키보드로 선택한 과목은 유지해야 한다.',
+    대상: 'standardTabs',
+    검사: ({html,meta}) => {
+      const tabs = [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)];
+      if (tabs.length !== 7) return '성취기준 과목이 일곱 개가 아니다';
+      for (const [i,[,attrs,body]] of tabs.entries()) {
+        const {idx,name,level} = meta.courses[i];
+        const label = attribute(attrs,'aria-label') || body.replace(/<[^>]*>/g,'').trim();
+        const expected = [name,...level.split(' ').slice(1)].join(' ');
+        if (label !== expected || !body.includes(name)) return name+'의 과목명 또는 선택 유형이 다르다';
+        if (attribute(attrs,'data-args') !== '['+idx+']' || attribute(attrs,'role') !== 'tab'
+          || attribute(attrs,'data-onkeydown') !== 'app:subtabKey') return name+' 탭 연결이 끊겼다';
+        if (attribute(attrs,'aria-selected') !== String(idx===meta.active)
+          || attribute(attrs,'tabindex') !== (idx===meta.active?'0':'-1')) return '현재 과목과 키보드 진입점이 다르다';
+      }
+      return null;
+    },
+    가짜: {html:'<button role="tab">고등학교 정보</button>'.repeat(7), meta:{courses:[{name:'고등학교 정보',level:'고등학교 (일반선택)'}]}},
+  },
+  {
     id: 'navigation-library',
     왜: '자료실 4종을 상단에 따로 늘어놓으면 태블릿에서 주 메뉴가 밀린다. 처음 열 때는 다섯 분류만 보이고 자료실에서 네 주소가 모두 열려야 한다.',
     대상: 'homeShell',

@@ -12,14 +12,74 @@ if(!pw) throw Error('Playwright 필요: tools/README.md 참조');
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const server=createServer(async(req,res)=>{try{const name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(name.split('/').some(p=>p.startsWith('.')))throw Error('private');const file=resolve(root,'.'+(name==='/'?'/index.html':name));if(!file.startsWith(root+sep))throw Error('path');const data=await readFile(file);res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.woff2':'font/woff2'})[extname(file)]||'application/octet-stream');res.end(data);}catch{res.writeHead(404).end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
+// 과목 탭도 수업·평가의 버튼 크기와 선택 표현을 따른다. 선택 유형은 넓은 화면에서만 보인다.
+async function checkSubjectTabs(browser, base) {
+ const page=await browser.newPage({serviceWorkers:'block',reducedMotion:'reduce',locale:'ko-KR'});
+ const errors=[];
+ page.on('pageerror',err=>errors.push(err.message));
+ const bar=page.locator('#subtabBarInner');
+ const active=bar.locator('[aria-selected="true"]');
+ const measure=()=>bar.evaluate(el=>{
+  const buttons=Array.from(el.children);
+  const current=buttons.find(b=>b.getAttribute('aria-selected')==='true');
+  const selected=getComputedStyle(current), other=getComputedStyle(buttons.find(b=>b!==current));
+  return {
+   style:[selected.fontFamily,selected.fontSize,selected.fontWeight,other.fontWeight,selected.borderRadius,selected.borderBottomWidth],
+   rows:[...new Set(buttons.map(b=>b.offsetTop))].map(y=>buttons.filter(b=>b.offsetTop===y).length),
+   fits:el.scrollWidth<=el.clientWidth+1 && buttons.every(b=>b.offsetHeight>=44 && b.scrollWidth<=b.clientWidth+1),
+   wide:el.clientWidth>=1200,
+   types:[...el.querySelectorAll('.subtab-qualifier')].filter(t=>t.offsetWidth).length,
+   wrapped:buttons.some(b=>b.querySelector('.subtab-label').offsetHeight>28),
+  };
+ });
+ await page.goto(base+'/#evalplan:lesson');
+ await active.waitFor();
+ await page.evaluate(()=>document.fonts.ready);
+ const sizes=[1366,1215,1200,1024,820,819,768,390,385,360,320];
+ const styles=new Map();
+ for(const width of sizes){
+  await page.setViewportSize({width,height:800});
+  styles.set(width,(await measure()).style);
+ }
+ await page.goto(base+'/#high');
+ await page.getByRole('tablist',{name:'성취기준 과목'}).waitFor();
+ for(const width of sizes){
+  await page.setViewportSize({width,height:800});
+  const info=await measure();
+  assert.deepEqual(info.style,styles.get(width),'다른 메뉴와 과목 탭의 크기·굵기·선택 표시가 다름 '+width);
+  assert.deepEqual(info.rows,width<820?[4,3]:[7],width+'px 과목 탭 줄 수');
+  assert.ok(info.fits&&!info.wrapped,width+'px 과목 탭 잘림 또는 줄바꿈');
+  assert.equal(info.types,info.wide?6:0,'선택 유형 표시 '+width);
+  assert.equal(await bar.getByRole('tab',{name:'고등학교 정보 (일반선택)',exact:true}).count(),1);
+ }
+ const input=page.locator('#searchInput');
+ await input.fill('알고리즘');
+ await page.locator('[data-scope="subject"][aria-pressed="true"]').waitFor();
+ await active.focus();
+ for(const [key,id] of [['ArrowRight','ai'],['End','prog'],['ArrowRight','middle'],['ArrowLeft','prog'],['Home','middle']]){
+  await page.keyboard.press(key);
+  assert.equal(new URL(page.url()).hash.split('?')[0],'#'+id);
+  assert.ok(await active.evaluate(el=>el===document.activeElement && el.tabIndex===0));
+  assert.equal(await input.inputValue(),'알고리즘');
+ }
+ await page.goBack();
+ await page.reload();
+ await bar.getByRole('tab',{name:'프로그래밍 (전문교과)',selected:true}).waitFor();
+ assert.equal(await input.inputValue(),'알고리즘');
+ assert.deepEqual(errors,[]);
+ await page.close();
+ console.log('과목 탭 '+sizes.length+'개 폭 · 서체·전체 이름·배치·키보드·검색어·방문 기록 PASS');
+}
+
 let browser;
 try {
  browser=await pw.chromium.launch({channel:process.env.JUNGLE_BROWSER||'msedge',headless:true});
  await mkdir(join(root,'.ui-review'),{recursive:true});
+ const base='http://127.0.0.1:'+server.address().port;
+ await checkSubjectTabs(browser,base);
  for(const width of [360,1280]) {
   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
   const page=await context.newPage(), errors=[];page.on('pageerror',e=>errors.push(e.message));
-  const base='http://127.0.0.1:'+server.address().port;
   await page.goto(base);
   await page.evaluate(async()=>{await document.fonts.ready;await document.querySelector('.cover-tree').decode();});
   assert.ok(await page.evaluate(()=>{
@@ -43,8 +103,21 @@ try {
   await page.locator('#searchInput').fill('알고리즘');
   await page.waitForFunction(()=>document.querySelectorAll('.std-card').length>0);
   assert.equal(await page.locator('[data-scope="all"]').getAttribute('aria-pressed'),'true');
+  const tabs=page.locator('#subtabBarInner [role="tab"]');
+  assert.equal(await tabs.count(),7);
+  assert.equal(await page.locator('#subtabBarInner [aria-selected="true"]').count(),0);
+  assert.equal(await tabs.evaluateAll(ts=>new Set(ts.map(t=>getComputedStyle(t).backgroundColor)).size),1,'전체 검색에서 특정 과목의 선택 배경이 남음');
+  // 테마 변경은 탭을 다시 그려도 과목 검색 범위에 영향을 주지 않는다.
+  const theme=await page.locator('html').getAttribute('data-theme');
+  await page.emulateMedia({colorScheme:theme==='dark'?'light':'dark'});
+  await page.waitForFunction(old=>document.documentElement.getAttribute('data-theme')!==old,theme);
+  assert.equal(await page.locator('#subtabBarInner [aria-selected="true"]').count(),0,'테마 전환 후 전체 검색 유지');
+  await page.emulateMedia({colorScheme:theme==='dark'?'dark':'light'});
+  await page.waitForFunction(old=>(document.documentElement.getAttribute('data-theme')==='dark')===(old==='dark'),theme);
   const all=await page.locator('.std-card').count();
   await page.locator('[data-scope="subject"]').click();
+  assert.equal(await tabs.first().getAttribute('aria-selected'),'true');
+  assert.equal(await tabs.evaluateAll(ts=>new Set(ts.map(t=>getComputedStyle(t).backgroundColor)).size),2,'과목 검색 시 선택 배경 복원');
   const current=await page.locator('.std-card').count();assert.ok(current>0 && current<all);
   assert.equal(await page.locator('#searchInput').inputValue(),'알고리즘');
   const sid=await page.evaluate(()=>SUBJECTS[1].id);
@@ -172,7 +245,8 @@ try {
   assert.equal(await iconMotions(save),1);
   assert.ok(download.suggestedFilename().endsWith('_성취기준.txt'));
   assert.ok((await readFile(await download.path(),'utf8')).includes(code));
-  assert.equal((await page.locator('#subtabBar').boundingBox()).height,41);
+  assert.ok(await page.locator('#subtabBar[data-section="standards"]').isVisible());
+  assert.equal((await page.locator('#subtabBarInner .subtab').first().boundingBox()).height,44);
   // 화면 전환 중의 translateY를 제외하고 고정된 여백을 잰다.
   await page.emulateMedia({reducedMotion:'reduce'});
   for(const id of ['textbook','fav','swrec','appstore']){

@@ -3,7 +3,7 @@
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
   --header-height:58px;
-  --plan-sticky-top:calc(var(--header-height) + 41px); /* 기본 과목 바 */
+  --plan-sticky-top:calc(var(--header-height) + 55px); /* 한 줄 하위 메뉴 포함 */
   --surface:#FFFFFF;
   --code-paper:#1E1E2E; --code-ink:#CDD6F4; --code-rule:#69748A;
   /* 정글 2세대. 아래 역할은 다크 모드에서도 같은 이름을 쓴다. */
@@ -75,7 +75,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px soli
 .tab.active{font-weight:780;color:var(--section-ink,var(--brand));border-bottom-color:currentColor}
 .tab:not(.active):hover{background:var(--g50);color:var(--brand)}
 .tab-suggest{border:0;margin-left:auto;font-size:14px;padding:0 8px;color:var(--g600)}
-.tab:focus-visible,.library-links a:focus-visible,.subtab-bar[data-section] .subtab:focus-visible{outline:2px solid var(--focus-ink);outline-offset:-3px}
+.tab:focus-visible,.library-links a:focus-visible,.subtab:focus-visible{outline:2px solid var(--focus-ink);outline-offset:-3px}
 
 /* 자료실은 누를 때만 펼친다. 설명은 링크 이름과 구별한다. */
 .nav-library{display:flex;position:relative}
@@ -132,40 +132,32 @@ body:has(.nav-drawer[open]){overflow:hidden}
 #main{scroll-margin-top:calc(var(--plan-sticky-top) + 8px)}
 #main:focus-visible{outline:2px solid var(--focus-ink);outline-offset:-2px}
 
-/* SUBTAB BAR */
-/* 가로로 넘치는 서브탭: 스크롤은 안쪽(.subtab-bar-inner)이 맡고, 바깥 상자(.subtab-box)가 양 끝 페이드+화살표를 얹는다.
-   .can-prev/.can-next는 app.js updateSubtabArrows()가 스크롤 위치로 켠다(더 볼 탭이 있는 쪽에만 보임). */
-.subtab-bar{background:var(--g50);border-bottom:1px solid var(--g200);position:sticky;top:var(--header-height);z-index:99;display:none}
+/* 공통 하위 메뉴. 전체 과목을 검색할 때는 선택된 탭이 없다. */
+.subtab-bar{background:var(--surface);border-bottom:1px solid var(--rule);position:sticky;top:var(--header-height);z-index:99;display:none}
 .subtab-bar.visible{display:block}
-.subtab-box{position:relative;max-width:1200px;margin:0 auto}
-.subtab-bar-inner{padding:0 20px;display:flex;gap:0;height:40px;overflow-x:auto;scrollbar-width:none}
-.subtab-bar-inner::-webkit-scrollbar{display:none}
-.subtab-arrow{position:absolute;top:0;bottom:0;z-index:1;width:40px;border:none;padding:0;font-family:inherit;font-size:20px;font-weight:700;line-height:1;color:var(--g600);cursor:pointer;opacity:0;pointer-events:none;transition:opacity .15s}
-.subtab-arrow.prev{left:0;text-align:left;padding-left:6px;background:linear-gradient(90deg,var(--g50) 55%,transparent)}
-.subtab-arrow.next{right:0;text-align:right;padding-right:6px;background:linear-gradient(270deg,var(--g50) 55%,transparent)}
-.subtab-arrow:hover{color:var(--g900)}
-.subtab-box.can-prev .subtab-arrow.prev,.subtab-box.can-next .subtab-arrow.next{opacity:1;pointer-events:auto}
-.subtab{background:none;border:none;border-bottom:3px solid transparent;box-sizing:border-box;cursor:pointer;padding:0 16px;height:100%;font-size:14px;font-weight:500;color:var(--g500);white-space:nowrap;transition:color .15s,border-color .15s;font-family:inherit;display:flex;align-items:center;flex-direction:column;justify-content:center;flex-shrink:0}
-.subtab::after{content:attr(data-text);display:block;font-weight:700;height:0;visibility:hidden;overflow:hidden;pointer-events:none}
-.subtab:hover{color:var(--g800)}
-.subtab.active{font-weight:700}
-/* 교육과정 그래프 진입 — 서브탭 줄 마지막의 외부 링크(새 창). 탭이 아니라 <a>. */
-.subtab-ext{flex-direction:row;gap:6px;text-decoration:none;color:var(--g500)}
-.subtab-ext::after{content:none}
-.subtab-ext:hover,.subtab-ext:focus-visible{color:var(--curr);border-bottom-color:transparent}
+.subtab-bar-inner{max-width:1200px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;height:54px}
+.subtab{display:flex;align-items:center;justify-content:center;height:var(--target);min-width:0;padding:0 16px;border:0;border-radius:var(--control-radius);background:none;color:var(--g600);font:inherit;font-size:15px;font-weight:560;white-space:nowrap;cursor:pointer;transition:color var(--ease-ui)}
+.subtab-label{display:inline-flex;align-items:center;gap:5px}
+.subtab-ext{gap:6px;margin-left:auto;text-decoration:none;color:var(--brand)}
 .subtab-ico{width:15px;height:15px;flex-shrink:0}
 .subtab-ext-arrow{font-size:11px;opacity:.65;margin-left:-1px}
+.subtab:hover{background:var(--g100);color:var(--ink)}
+.subtab[aria-selected="true"]{background:var(--section-paper,var(--brand-soft));color:var(--section-ink,var(--brand));font-weight:760}
 
-/* 과목 바는 기존 한 줄 스크롤을 유지한다. 나머지는 도구 이름과 현재 위치만 보인다. */
-.subtab-bar[data-section]{background:var(--surface);border-color:var(--rule)}
-.subtab-bar[data-section] ~ #main{--plan-sticky-top:calc(var(--header-height) + 55px)}
-.subtab-bar[data-section] .subtab-bar-inner{align-items:center;gap:6px;height:54px}
-.subtab-bar[data-section] .subtab-arrow,.subtab-bar[data-section] .subtab::after{display:none}
-.subtab-bar[data-section] .subtab{font-size:15px;font-weight:560;height:var(--target);min-width:0;padding:0 16px;border:0;border-radius:var(--control-radius);color:var(--g600)}
-.subtab-bar[data-section] .subtab-ext{margin-left:auto;color:var(--brand)}
-.subtab-bar[data-section] .subtab:hover{background:var(--g100);color:var(--ink)}
-.subtab-bar[data-section] .subtab.active{background:var(--section-paper,var(--brand-soft));color:var(--section-ink,var(--brand));font-weight:760}
-
+/* 과목색은 검색어와 무관하게 탭 안에만 적용한다. */
+.subtab-bar[data-section="standards"]{
+  container-type:inline-size;
+  --section-ink:color-mix(in srgb,var(--subject-color) 54%,var(--ink));
+  --section-paper:color-mix(in srgb,var(--subject-color) 10%,var(--surface));
+}
+.subtab-qualifier{display:none}
+/* 스크롤바를 뺀 실제 너비가 충분할 때만 선택 유형까지 한 줄에 표시한다. */
+@container (min-width:1200px){
+  .subtab-qualifier{display:inline}
+  .subtab-bar[data-section="standards"] .subtab{flex:auto;padding-inline:5px}
+  /* 대체 글꼴이 넓을 때는 과목명과 선택 유형 사이에서만 줄을 나눈다. */
+  .subtab-bar[data-section="standards"] .subtab-label{flex-wrap:wrap;justify-content:center;gap:0 4px}
+}
 
 /* SEARCH */
 .search-wrap{max-width:1200px;margin:14px auto;padding:0 20px;position:relative;display:flex;align-items:center;gap:8px}
@@ -1250,33 +1242,40 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
   .header-brand{margin-right:15px;padding-right:10px}
   .tabs{gap:2px}
   .tabs .tab:not(.tab-suggest){padding-inline:13px}
-  .subtab-bar[data-section] .subtab{padding-inline:13px}
+  .subtab{padding-inline:13px}
 }
 @media(width < 820px){
   .tabs,.theme-toggle{display:none}
   .hamburger{display:flex}
   .header-brand{padding-right:0;margin-right:0}
-  .subtab-bar[data-section] .subtab-bar-inner{gap:4px;height:auto;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));padding:5px 12px}
-  .subtab-bar[data-section] .subtab{font-size:14px;height:100%;min-height:var(--target);padding:4px;line-height:1.34;white-space:normal;word-break:keep-all;grid-column:span 3}
-  .subtab-bar[data-section="evalplan"] .subtab:nth-child(n+5),.subtab-bar[data-section="overview"] .subtab{grid-column:span 4}
+  .subtab-bar-inner{gap:4px;height:auto;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));padding:5px 12px}
+  .subtab{font-size:14px;height:100%;min-height:var(--target);padding:4px;line-height:1.34;white-space:normal;word-break:keep-all;grid-column:span 3}
+  .subtab-bar:is([data-section="evalplan"],[data-section="standards"]) .subtab:nth-child(n+5),.subtab-bar[data-section="overview"] .subtab{grid-column:span 4}
   .subtab-bar[data-section="aitools"] .subtab{grid-column:span 6}
-  .subtab-bar[data-section] .subtab-ext{margin:0;gap:2px}
-  .subtab-bar[data-section] .subtab-ico{display:none}
+  .subtab-ext{margin:0;gap:2px}
+  .subtab-ico{display:none}
   /* 두 줄짜리는 본문과 함께 스크롤해 표 머리와 주차 이동을 위한 자리를 남긴다. */
-  .subtab-bar:is([data-section="evalplan"],[data-section="overview"]){position:static}
-  .subtab-bar:is([data-section="evalplan"],[data-section="overview"]) ~ #main{--plan-sticky-top:calc(var(--header-height) + 1px)}
+  .subtab-bar:is([data-section="evalplan"],[data-section="overview"],[data-section="standards"]){position:static}
+  .subtab-bar:is([data-section="evalplan"],[data-section="overview"],[data-section="standards"]) ~ #main{--plan-sticky-top:calc(var(--header-height) + 1px)}
+}
+@media(max-width:440px){
+  .subtab-bar[data-section="standards"] .subtab{padding-inline:0}
 }
 @media(max-width:384px){
-  .subtab-bar[data-section] .subtab-bar-inner{padding-inline:7px;gap:2px}
-  .subtab-bar[data-section] .subtab{font-size:13px;padding-inline:0}
-  .subtab .subtab-label{gap:3px}
+  .subtab-bar-inner{padding-inline:7px;gap:2px}
+  .subtab{font-size:13px;padding-inline:0}
+  .subtab-label{gap:3px}
+}
+
+@media(max-width:350px){
+  /* 고등학교 정보·인공지능 기초가 맞붙지 않도록 첫 줄 가운데 두 칸을 넓힌다. */
+  .subtab-bar[data-section="standards"] .subtab-bar-inner{padding-inline:4px;grid-template-columns:repeat(3,11fr) repeat(6,13fr) repeat(3,11fr)}
 }
 
 @media(max-width:640px){
   :root{--header-height:52px}
   .header-brand{font-size:15px}
   .header-brand small{display:none}
-  .subtab{padding:0 10px;font-size:13px}
   .search-input{font-size:16px}
   /* 성취기준 검색 — 모바일 반응형 (데스크톱 불변) */
   /* ④ 항목 버튼: 복사 후에도 아이콘 자리를 유지한다 */
@@ -1591,9 +1590,6 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
 [data-theme="dark"] body { background: #0F172A; }
 
 /* --- Layout --- */
-[data-theme="dark"] .subtab-bar:not([data-section]) { background: #162132; border-color: #334155; }
-[data-theme="dark"] .subtab-arrow.prev { background: linear-gradient(90deg,#162132 55%,transparent); }
-[data-theme="dark"] .subtab-arrow.next { background: linear-gradient(270deg,#162132 55%,transparent); }
 [data-theme="dark"] .site-footer { border-color: #253347; }
 
 /* --- Search --- */
@@ -1873,8 +1869,6 @@ details[open] .msub-collapse-arrow{transform:rotate(90deg)}
   .domain-filter::-webkit-scrollbar{display:none}
   .domain-filter .dchip{flex-shrink:0}
 }
-/* 전체 과목 검색 중: 서브탭의 '현재 과목' 강조를 끄고(인라인 과목색을 덮는다) 결과 상단 배너로 범위를 알린다 */
-.subtab-bar.scope-all .subtab.active{color:var(--g500)!important;border-bottom-color:transparent!important;font-weight:500}
 .search-scope-banner{margin-left:auto;font-size:14px;color:var(--g600);line-height:1.6}
 .search-scope-banner strong{color:var(--g900)}
 /* 좁은 화면에선 담기·코드·복사·자료를 한 줄에 두고 원문이 전체 폭을 쓴다. */
@@ -2190,7 +2184,6 @@ body:has(.home-guide-modal[open]){overflow:hidden}
 .aff-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px}
 .aff-subj{font-size:14px;font-weight:600;color:var(--g700)}
 /* 수업계획·평가계획의 작성 상태 */
-.subtab-label{display:inline-flex;align-items:center;gap:5px}
 .tab-status{display:inline-block;width:8px;height:8px;border-radius:50%;flex-shrink:0}
 .tab-status.st-none{border:1.5px solid var(--g400);background:transparent}
 .tab-status.st-draft{background:var(--warn)}

@@ -102,7 +102,7 @@ async function bounds(p, reason) {
   });
   assert.deepEqual(result,{overflow:false,unlabeled:[],offscreen:[]},reason+' '+JSON.stringify(result));
 }
-// 과목 바를 제외한 하위 메뉴는 양옆에 도구를 숨기지 않는다.
+// 도구의 하위 메뉴는 옆으로 넘기지 않아도 보인다. 과목 탭은 standards-ui-tests에서 확인한다.
 async function subnav(p, route, width) {
   const section = route.split(':')[0];
   const count = ({overview:6,evalplan:7,ai:2})[section] || 4;

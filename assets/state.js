@@ -3,7 +3,6 @@
 
 export const STANDARDS_IDS = ['middle','high','ai','ds','sw','cs','prog'];
 export const HS_SUBTAB_ORDER = STANDARDS_IDS.map(id => SUBJECTS.findIndex(s => s.id === id));
-export const HS_SUBTAB_LABELS = ['중학교 정보', '고등학교 정보 (일반선택)', '인공지능 기초 (진로선택)', '데이터 과학 (진로선택)', '소프트웨어와 생활 (융합선택)', '정보과학 (과학계열 진로선택)', '프로그래밍 (전문교과)'];
 
 export const NON_SUBJECT_TYPES = ['overview','simulator','evalplan','fav','textbook','swrec','chasi','appstore','aitools'];
 

@@ -18,7 +18,7 @@
 | 성취기준·과목·사이트·앱 **데이터** | `assets/data.js` (+ 새 키는 boot.js 브리지 확인) |
 | 홈 표지·도구 목록·최근 작업 | `assets/home.js`와 `assets/state.js`의 NAV·OV_SUBTABS·PLAN_TOOLS·AI_TOOLS. 표지와 업무 바로가기는 `index.html`에 두고 메뉴와 목록은 `node tools/shell.mjs`로 동기화한다. 이어서 작업하기는 planctx의 lesson·evalProgress를 읽는다. |
 | 성취기준 관련 기준·수업 자료 | `assets/resources.js`의 relatedFor·studyPaths·studyTools, `std-map/data/graph-data.js`의 개념 태그, `std-map/index.html#code=…`로 선택 |
-| 라우터·탭·검색·모바일 메뉴·브라우저 제목·초기화 | `assets/app.js`. 자료실만 펼치고 820px 미만에서 모바일 메뉴로 전환한다. 탭과 서랍은 `short`, 홈과 문서 제목은 `label`을 우선한다. |
+| 라우터·탭·검색·모바일 메뉴·브라우저 제목·초기화 | `assets/app.js`. 자료실만 펼치고 820px 미만에서 모바일 메뉴로 전환한다. 도구 탭과 서랍은 `short`, 홈과 문서 제목은 `label`을 우선한다. 성취기준 탭은 `SUBJECTS`의 과목명과 선택 유형을 사용한다. |
 | 교육과정 개요·과목 비교·선택과목 가이드 | `assets/overview.js`. 영역과 개수는 SUBJECTS에서 읽고, 난이도와 수강 순서는 참고 의견으로 구분한다. |
 | 편성 시뮬레이터 | `assets/simulator.js` |
 | 성취기준 다중선택 공용 모달 | `assets/stdpicker.js` |
